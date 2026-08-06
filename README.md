@@ -1,104 +1,170 @@
-# Toxicity / Moderation Detection (Twitch/YouTube live chat)
+# Toxic Chat Detector
 
-Binary classification of livestream chat messages as flagged (deleted/hidden by
-moderators) vs. nonflagged, on the ~7.7M-row Kaggle "Sensai" dataset.
+Binary toxicity/moderation classification on **7.7M real livestream chat messages** — from a fixed classical TF-IDF baseline through a fine-tuned DistilBERT transformer, deployed as a live multi-model API + UI.
 
-## Setup
+This project started as a course sentiment-analysis assignment. It was rebuilt from the ground up: the original notebooks had a MultinomialNB smoothing parameter tuned to 1,500,000 (a value so large it made the model ignore the actual word counts), an RNN validation split that silently leaked class order, and a results plot with hand-typed accuracy numbers after the real training history was lost. Finding and fixing those, then extending the project into a proper classical → deep learning → transformer comparison with a deployed demo, is the actual story here — see [`DEVELOPER_GUIDE.md`](DEVELOPER_GUIDE.md) for the full account.
+
+## Motivation
+
+Livestream platforms (Twitch, YouTube) moderate chat at a volume no human team can review manually. This project asks a narrower, testable version of that problem: **given a chat message, would a moderator have deleted or hidden it?** — framed as supervised binary classification on real moderation actions, not a synthetic toxicity label.
+
+It's also, deliberately, a vehicle for comparing approaches on identical data and identical splits: the same 200k-row sample and the same train/test split feed eight classical models, a SimpleRNN, and a fine-tuned DistilBERT, so the differences in the results table are actually attributable to the model, not to inconsistent data handling.
+
+## Features
+
+- **8 classical models** (Logistic Regression, Multinomial Naive Bayes, Decision Tree, Random Forest, LinearSVC, SGD-SVM, XGBoost, LightGBM) on TF-IDF features, with a majority-class baseline and stratified 5-fold CV for every model.
+- **A fixed SimpleRNN baseline** — rebuilt from the original buggy notebook with the class-leakage bug, an architecture bug, and a data-fabrication issue all fixed (details in `DEVELOPER_GUIDE.md`).
+- **A fine-tuned DistilBERT transformer**, trained on Kaggle (T4×2, fp16), same data and split as everything else.
+- **LIME explainability** on the classical model, run against real predictions — including a genuine finding about *why* accuracy has a hard ceiling on this task (see Results below).
+- **A multi-model FastAPI + Streamlit deployment** that serves whichever trained models are actually present, with graceful per-model fallback (one model failing to load doesn't take the service down).
+- **Two self-contained Kaggle notebooks** for the GPU-bound training runs (DistilBERT, RNN), built to run unmodified whether GPU is attached or not.
+
+## Dataset
+
+[**Sensai: Toxic Live Chat Dataset**](https://www.kaggle.com/datasets/uetchy/sensai) (Yasuaki Uechi, 2021) — YouTube VTuber livestream chat messages, labeled by real moderator action.
+
+| | |
+|---|---|
+| Raw size | 7,700,072 messages (`body`, `label`) |
+| Labels | `deleted`, `hidden` → **flagged** (1); `nonflagged` → **0** |
+| Working sample | 200,000 messages (100k/class, balanced, shuffled) |
+| Split | 80/20 train/test, stratified, seed 42 — identical across every model |
+
+## Architecture
+
+```mermaid
+flowchart TD
+    A[("Sensai Dataset\n7.7M chat messages")] --> B["Clean + dedupe\n+ balanced sample"]
+    B --> C["Train/Test split\n80/20, stratified, seed=42"]
+
+    C --> D["Classical pipeline\nTF-IDF (train-only fit)"]
+    C --> E["RNN pipeline\nTextVectorization"]
+    C --> F["DistilBERT pipeline\nraw text + WordPiece tokenizer"]
+
+    D --> G["LR · NB · DT · RF\nLinearSVC · SGD · XGBoost · LightGBM"]
+    E --> H["SimpleRNN x3 + Dropout"]
+    F --> I["Fine-tuned DistilBERT\n(Kaggle T4x2, fp16)"]
+
+    G --> J["Results table +\nLIME explainability"]
+    H --> J
+    I --> J
+
+    J --> K["Best model per family saved\nmodels/model_bundle.joblib · models/distilbert/"]
+    K --> L["FastAPI (/predict, /models, /health)\n+ Streamlit UI"]
+    L --> M[["Live deploy\nHF Spaces / Render"]]
+```
+
+## Models compared
+
+| Model | Family | Where it runs |
+|---|---|---|
+| Logistic Regression, MultinomialNB, Decision Tree, Random Forest, LinearSVC, SGD-SVM, XGBoost, LightGBM | Classical (TF-IDF) | Locally, CPU, `python main.py` |
+| SimpleRNN (3-layer, fixed) | Deep learning | Kaggle notebook (GPU optional — model is small) |
+| DistilBERT (fine-tuned) | Transformer | Kaggle notebook (GPU, fp16) |
+
+## Results
+
+Real numbers, same 200k-row sample, same split, built by `scripts/build_comparison_table.py` → [`results/comparison_table.csv`](results/comparison_table.csv):
+
+| model | family | accuracy | precision | recall | f1 |
+|---|---|---|---|---|---|
+| **distilbert** | transformer | 0.676 | 0.749 | 0.531 | **0.621** |
+| simple_rnn | deep_learning | 0.646 | 0.708 | 0.499 | 0.585 |
+| logistic_regression | classical | 0.621 | 0.726 | 0.390 | 0.507 |
+| linear_svm | classical | 0.620 | 0.727 | 0.383 | 0.502 |
+| multinomial_nb | classical | 0.604 | 0.768 | 0.299 | 0.430 |
+| lightgbm | classical | 0.593 | 0.741 | 0.285 | 0.412 |
+| xgboost | classical | 0.583 | 0.754 | 0.248 | 0.373 |
+| sgd_svm | classical | 0.583 | 0.747 | 0.250 | 0.374 |
+| random_forest | classical | 0.548 | 0.784 | 0.132 | 0.226 |
+| decision_tree | classical | 0.503 | 0.691 | 0.011 | 0.022 |
+| majority_baseline | — | 0.500 | 0.000 | 0.000 | 0.000 |
+
+The ranking is exactly the expected capacity order — **DistilBERT > RNN > Logistic Regression** — and DistilBERT's gain over the best classical model is concentrated in recall (0.531 vs 0.390), not precision, meaning the transformer catches genuinely more flagged messages rather than just being more confident about the easy ones.
+
+**Why nothing reaches 85%+**: LIME explanations on real predictions (`results/lime_examples/`) show that a meaningful share of "flagged" messages aren't toxic language at all — spam, off-topic, or policy-based removals with no lexical toxicity signal at all. "Flagged" here means *any* moderator action, not toxicity specifically, so there's a real ceiling on what a text-only model can capture, independent of model capacity. Full writeup in `DEVELOPER_GUIDE.md`.
+
+## Live demo
+
+FastAPI + Streamlit are built, tested, and multi-model (serves whichever of classical/RNN/DistilBERT are present, with automatic fallback). Public deployment is in progress — this section will carry the live link once it's up. In the meantime:
 
 ```bash
+streamlit run deployment/streamlit_app.py
+```
+
+## Project structure
+
+```
+main.py                      # Stage 1-2 entry point: classical baselines, full pipeline
+train_transformer.py         # DistilBERT entry point (local MPS or Kaggle CUDA)
+configs/config.py            # paths, seeds, sample sizes, hyperparameters — single source of truth
+src/
+  data/load.py                # load, clean, class-balanced sample (label-based, not positional), encode
+  data/preprocess.py          # text cleaning for classical models (stem+lemmatize, stopwords)
+  features/vectorizers.py     # TF-IDF / Count / Hashing
+  models/classical.py         # 8 classical models + tuned MultinomialNB
+  models/rnn.py                # fixed SimpleRNN
+  models/transformer.py       # DistilBERT fine-tuning (HF Trainer)
+  evaluation/metrics.py       # majority baseline, stratified CV, results table
+  evaluation/explain.py       # LIME
+deployment/
+  api.py                       # FastAPI, multi-model registry with graceful fallback
+  streamlit_app.py             # UI, in-process or via API_URL
+  model_io.py, inference.py    # model loading + prediction logic per model family
+  Dockerfile                   # for Render / any Docker host
+kaggle/                        # self-contained notebooks for GPU-bound training (DistilBERT, RNN)
+notebooks_archive/             # original exploratory notebooks, preserved as-is for provenance
+scripts/                        # one-off utilities: data combining, comparison table, LIME runner
+results/                        # real results tables, metrics, LIME HTML output
+```
+
+## Installation
+
+```bash
+git clone https://github.com/mayank2309jha/toxic-chat-detector.git
+cd toxic-chat-detector
 pip install -r requirements.txt
 ```
 
-Place the raw dataset at `data/combined_data.csv` (columns: `body`, `label`).
-
-## Run
+Download [the dataset](https://www.kaggle.com/datasets/uetchy/sensai) into `data/` (parquet files), then:
 
 ```bash
+python scripts/combine_data.py   # combines the parquet files into data/combined_data.csv
+```
+
+## Running locally
+
+```bash
+# Classical baselines — trains all 8 models + saves the best one
 python main.py
-# or, for a faster first pass:
+# faster first pass:
 python main.py --sample-per-class 20000 --tfidf-features 2000
+
+# DistilBERT (works on CPU/MPS locally, or paste into the Kaggle notebook for GPU)
+python train_transformer.py --sample-per-class 500 --epochs 3
+
+# Build the classical+RNN+DistilBERT comparison table
+python scripts/build_comparison_table.py
+
+# LIME explanations on real predictions
+python scripts/run_lime_examples.py
+
+# Serve it
+uvicorn deployment.api:app --reload --port 8000
+streamlit run deployment/streamlit_app.py
 ```
 
-Results (accuracy/precision/recall/F1/train+predict time/5-fold CV F1) are printed
-and saved to `results/baseline_results.csv`.
+RNN and DistilBERT training run on Kaggle via `kaggle/toxic_chat_rnn_finetune.ipynb` and `kaggle/toxic_chat_distilbert_finetune.ipynb` — self-contained, GPU-optional for the RNN.
 
-## Results (real data, 200k rows, 100k/class)
+## Future work
 
-Classical vs. deep learning vs. transformer, built by `scripts/build_comparison_table.py`
-(`results/comparison_table.csv`):
+- Live public deployment (HF Spaces / Render) — in progress.
+- Zero-shot LLM baseline as an additional comparison row (optional; see `DEVELOPER_GUIDE.md` for why it's scoped as optional, not required).
+- Serve the RNN in production once its `TextVectorization` vocabulary is re-exported from Kaggle (the saved model currently lacks it — documented in `DEVELOPER_GUIDE.md`).
+- Multi-task extension into related areas (ideology/stance detection, propaganda/fallacy detection) — scoped but deliberately deferred; see the original planning notes.
 
-| model | family | accuracy | precision | recall | f1 | params |
-|---|---|---|---|---|---|---|
-| **distilbert** | transformer | 0.676 | 0.749 | 0.531 | **0.621** | 66M |
-| logistic_regression | classical | 0.621 | 0.726 | 0.390 | 0.507 | ~5k TF-IDF features |
-| linear_svm | classical | 0.620 | 0.727 | 0.383 | 0.502 | ~5k TF-IDF features |
-| multinomial_nb | classical | 0.604 | 0.768 | 0.299 | 0.430 | ~5k TF-IDF features |
-| lightgbm | classical | 0.593 | 0.741 | 0.285 | 0.412 | ~5k TF-IDF features |
-| sgd_svm | classical | 0.583 | 0.747 | 0.250 | 0.374 | ~5k TF-IDF features |
-| xgboost | classical | 0.583 | 0.754 | 0.248 | 0.373 | ~5k TF-IDF features |
-| random_forest | classical | 0.548 | 0.784 | 0.132 | 0.226 | ~5k TF-IDF features |
-| decision_tree | classical | 0.503 | 0.691 | 0.011 | 0.022 | ~5k TF-IDF features |
-| simple_rnn | deep_learning | 0.646 | 0.708 | 0.499 | 0.585 | n/a |
-| majority_baseline | classical | 0.500 | 0.000 | 0.000 | 0.000 | — |
+## Docs
 
-Full ranking is exactly the expected capacity order: **DistilBERT > SimpleRNN >
-Logistic Regression**. DistilBERT is the real best model — +5.5pp accuracy and
-+0.11 F1 over the best classical model, driven mostly by recall (0.531 vs 0.390).
-`deployment/` serves whichever of the three is available, defaulting to DistilBERT
-(see `deployment/README.md`) — RNN currently excluded at runtime because its saved
-model has no accompanying vocabulary; fix is one cell in the Kaggle notebook.
-
-The RNN's training history (`results/rnn_history.json`) is worth a look on its own:
-training accuracy climbs to 88% by epoch 6 while validation accuracy oscillates
-between 49% and 65% and validation loss *increases* after epoch 3 — textbook
-overfitting. That's actually a useful confirmation of the earlier fix: the
-*original* buggy notebook reported validation accuracy exceeding training accuracy,
-which we traced to an unshuffled class-ordered split feeding Keras'
-`validation_split`. Now that it's fixed, the model shows the overfitting pattern
-you'd normally expect instead — which is itself evidence the original ~85%
-"validation accuracy" was measuring a broken split, not real generalization.
-
-Logistic Regression remains the best *classical* model. Decision Tree and Random
-Forest collapse toward the majority class — their hyperparameters
-(`min_samples_split=6000`/`5300`) were carried over from the original notebooks,
-which (per `notebooks_archive/`) likely tuned them against FastText embeddings
-rather than TF-IDF due to a variable-reuse bug, so they don't transfer to this
-corrected pipeline.
-
-LIME explanations for a few real predictions are in `results/lime_examples/`
-(`scripts/run_lime_examples.py`). One finding worth noting, and part of why even
-DistilBERT tops out at 68% rather than the 85%+ hoped for: several randomly-sampled
-"flagged" messages aren't toxic language at all (e.g. `"Te quiero mucho Hina"`) —
-"flagged" here means any moderator action (deleted/hidden), not just toxicity, so
-there's no lexical signal at all for spam/off-topic/policy-based removals. That's a
-structural ceiling on accuracy given the label definition, not just a modeling gap.
-
-## Structure
-
-```
-main.py                  # orchestrates the full baseline pipeline
-configs/config.py         # paths, sample sizes, seeds, hyperparameters
-src/data/load.py          # load, clean, class-balanced sample, label-encode
-src/data/preprocess.py    # text cleaning, tokenization, stopwords, stem+lemmatize
-src/features/vectorizers.py  # TF-IDF / Count / Hashing vectorizers
-src/models/classical.py   # LR, MultinomialNB (tuned), DT, RF, LinearSVC, SGD-SVM, XGBoost, LightGBM
-src/models/rnn.py         # SimpleRNN baseline (needs TensorFlow; run via kaggle/toxic_chat_rnn_finetune.ipynb)
-src/models/transformer.py # DistilBERT fine-tuning (HF Trainer); run locally or via kaggle/toxic_chat_distilbert_finetune.ipynb
-src/evaluation/metrics.py # majority baseline, stratified CV, results table
-src/evaluation/explain.py # LIME explanations for the classical model
-deployment/               # FastAPI + Streamlit serving (see deployment/README.md)
-kaggle/                   # notebooks for GPU-bound runs (DistilBERT, RNN)
-notebooks_archive/        # original exploratory notebooks, kept for reference
-```
-
-## Known fixes vs. the original notebooks
-
-- `MultinomialNB` alpha is grid-searched over `[0.01, 10]`, not `[1.5M, 2M]` (the
-  original range made Laplace smoothing overwhelm the actual word counts).
-- Class-balanced sampling splits on the `label` column, not row position (the RNN
-  notebooks used `df.iloc[:len(df)//2]` assuming pre-sorted data).
-- Data is shuffled after class-balanced sampling, before any train/val split.
-- TF-IDF is fit on the training split only, not the full dataset.
-- Stratified 5-fold CV and a majority-class baseline are reported for every model.
-- The RNN's fabricated accuracy values (hand-typed after the real training history
-  was lost) are removed; `src/models/rnn.py` only reports real logged history.
+- [`DEVELOPER_GUIDE.md`](DEVELOPER_GUIDE.md) — full architecture, every design decision and trade-off, data flow, what broke and why.
+- [`CODE_WALKTHROUGH.md`](CODE_WALKTHROUGH.md) — file-by-file: what each function does, why, and what it prevents.
+- [`INTERVIEW_GUIDE.md`](INTERVIEW_GUIDE.md) — 100+ project-specific interview questions with answers.
