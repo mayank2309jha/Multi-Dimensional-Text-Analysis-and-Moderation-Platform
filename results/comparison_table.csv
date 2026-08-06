@@ -1,0 +1,12 @@
+model,family,accuracy,precision,recall,f1,params,notes
+distilbert,transformer,0.676375,0.7486080766791177,0.5311,0.6213694463131416,66M,"3 epochs, 200k rows, Kaggle T4x2, fp16"
+simple_rnn,deep_learning,0.646475,0.7075745766314745,0.4993,0.5854659513968282,n/a,"7 epochs, 200k rows, fixed pipeline"
+logistic_regression,classical,0.621125,0.7256637168141593,0.3895,0.5069139417602082,~5k TF-IDF features,train 0.156s / predict 0.0006s
+linear_svm,classical,0.619575,0.7270483243140605,0.3829,0.5016211967379557,~5k TF-IDF features,train 0.315s / predict 0.0006s
+multinomial_nb,classical,0.6042,0.7677286742034943,0.2988,0.4301756406564929,~5k TF-IDF features,train 0.016s / predict 0.0012s
+lightgbm,classical,0.59285,0.7414824447334201,0.2851,0.4118454315637414,~5k TF-IDF features,train 1.280s / predict 0.1811s
+sgd_svm,classical,0.582675,0.7472708239868401,0.24985,0.3744894517930078,~5k TF-IDF features,train 0.047s / predict 0.0005s
+xgboost,classical,0.583375,0.7537665499923908,0.24765,0.3728124647171728,~5k TF-IDF features,train 1.625s / predict 0.0226s
+random_forest,classical,0.54795,0.7842323651452282,0.1323,0.2264054077179772,~5k TF-IDF features,train 0.317s / predict 0.0145s
+decision_tree,classical,0.5031,0.691358024691358,0.0112,0.0220429049399724,~5k TF-IDF features,train 0.021s / predict 0.0017s
+majority_baseline,classical,0.5,0.0,0.0,0.0,—,"baseline, no training"

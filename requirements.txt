@@ -1,0 +1,34 @@
+# Stage 1 + Stage 2 (classical baselines) — required
+pandas
+numpy
+scipy
+scikit-learn
+nltk
+contractions
+gensim
+xgboost
+lightgbm
+
+# EDA (word clouds, sentiment-lexicon hybrid feature) — optional, not needed by main.py
+matplotlib
+seaborn
+wordcloud
+vaderSentiment
+
+# RNN — training runs on Kaggle only (kaggle/toxic_chat_rnn_finetune.ipynb), but
+# deployment/model_io.load_rnn_bundle needs this locally to serve the saved model.
+# Apple Silicon:
+# tensorflow-macos
+# tensorflow-metal
+# Elsewhere:
+# tensorflow
+
+# DistilBERT — required, deployment/model_io.load_transformer_bundle uses these
+torch
+transformers
+
+# Deployment (Stage 7-9)
+fastapi
+uvicorn[standard]
+streamlit
+requests
