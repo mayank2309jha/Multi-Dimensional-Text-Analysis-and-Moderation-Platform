@@ -27,6 +27,14 @@ vaderSentiment
 torch
 transformers
 
+# Explainability (LIME) — src/evaluation/explain.py, src/fallacy/explain.py
+lime
+
+# Fallacy detection — src/fallacy/structure.py, src/fallacy/paraphrase.py, deployment/inference.py's
+# predict_fallacy_structaware. Also needs `python -m spacy download en_core_web_sm` once installed.
+spacy
+datasets
+
 # Deployment (Stage 7-9)
 fastapi
 uvicorn[standard]

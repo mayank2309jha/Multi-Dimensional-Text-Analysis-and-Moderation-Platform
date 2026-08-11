@@ -45,3 +45,32 @@ def predict_rnn(text: str, loaded, model_name: str) -> dict:
     X = vectorize_layer([text]).numpy()
     toxic_score = float(model.predict(X, verbose=0)[0, 0])
     return {"label": LABELS[int(toxic_score > 0.5)], "toxic_score": toxic_score, "model": model_name}
+
+
+def predict_fallacy_baseline(text: str, loaded, model_name: str) -> dict:
+    from src.fallacy.data import ID2LABEL
+    from src.fallacy.evaluate import predict as fallacy_predict
+
+    model, tokenizer = loaded
+    preds, probs = fallacy_predict(model, tokenizer, [text])
+    pred = int(preds[0])
+    top3_idx = probs[0].argsort()[-3:][::-1]
+    return {
+        "label": ID2LABEL[pred],
+        "confidence": float(probs[0][pred]),
+        "top_3": [{"label": ID2LABEL[int(i)], "score": float(probs[0][i])} for i in top3_idx],
+        "model": model_name,
+    }
+
+
+def predict_fallacy_structaware(text: str, loaded, model_name: str) -> dict:
+    """Structure-aware model's input at inference time is always the
+    structure-distilled form, never raw text -- see DEVELOPER_GUIDE.md §26
+    on why the paraphrase-invariance test is fair only when both models are
+    evaluated on the input each was actually trained on."""
+    from src.fallacy.structure import distill_structure
+
+    masked_text = distill_structure(text)
+    result = predict_fallacy_baseline(masked_text, loaded, model_name)
+    result["masked_text"] = masked_text
+    return result

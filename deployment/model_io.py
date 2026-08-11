@@ -10,6 +10,8 @@ DEFAULT_BUNDLE_PATH = MODEL_DIR / "model_bundle.joblib"
 DISTILBERT_DIR = MODEL_DIR / "distilbert"
 RNN_MODEL_PATH = MODEL_DIR / "rnn" / "model.keras"
 RNN_VOCAB_PATH = MODEL_DIR / "rnn" / "vocabulary.json"
+FALLACY_BASELINE_DIR = MODEL_DIR / "fallacy_distilbert"
+FALLACY_STRUCTAWARE_DIR = MODEL_DIR / "fallacy_structaware_seed42"
 
 
 def save_model_bundle(model, vectorizer, model_name: str, path=None):
@@ -28,6 +30,25 @@ def load_transformer_bundle(path=None):
     path = path or DISTILBERT_DIR
     if not path.exists():
         raise FileNotFoundError(f"{path} not found — download the fine-tuned model from Kaggle first.")
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+    tokenizer = AutoTokenizer.from_pretrained(path)
+    model = AutoModelForSequenceClassification.from_pretrained(path)
+    model.eval()
+    return model, tokenizer
+
+
+def load_fallacy_bundle(path):
+    """Shared loader for both fallacy model variants (baseline/structure-aware)
+    -- same HF save_pretrained() format as load_transformer_bundle, just a
+    13-class head instead of 2. Kept as a separate function rather than
+    reusing load_transformer_bundle directly so the two model families'
+    loaders can diverge independently later without one change risking the
+    other (e.g. the fallacy models needed a resized embedding matrix for the
+    mask-token vocabulary -- see src/fallacy/train.py -- the toxicity
+    DistilBERT never will)."""
+    if not path.exists():
+        raise FileNotFoundError(f"{path} not found — run train_fallacy.py first.")
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
     tokenizer = AutoTokenizer.from_pretrained(path)
