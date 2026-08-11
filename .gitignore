@@ -6,5 +6,8 @@ data/*.parquet
 models/*.joblib
 models/distilbert/
 models/rnn/
+models/fallacy_distilbert/
+models/fallacy_*/
+data/fallacy/*.csv
 hf_space_staging/
 .DS_Store
