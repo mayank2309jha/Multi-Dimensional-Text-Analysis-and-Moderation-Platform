@@ -45,6 +45,8 @@ def main():
         )
 
     # Structure-aware (Phase 3 masked text), all 3 seeds are new runs.
+    # --add-mask-tokens registers [MSKn] as real vocabulary instead of letting
+    # it shatter into meaningless WordPiece fragments (see train.py).
     for seed in SEEDS:
         run_cmd(
             [
@@ -55,6 +57,7 @@ def main():
                 "--test-csv", "data/fallacy/test_structaware.csv",
                 "--metrics-out", f"results/runs/structaware_seed{seed}.json",
                 "--save-model-dir", f"models/fallacy_structaware_seed{seed}",
+                "--add-mask-tokens",
             ]
             + COMMON_ARGS,
             f"structure-aware (masked text), seed={seed}",

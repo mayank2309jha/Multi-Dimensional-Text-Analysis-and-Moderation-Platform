@@ -1,0 +1,27 @@
+{
+  "model_name": "distilbert-base-uncased",
+  "seed": 2,
+  "elapsed_seconds": 443.35308987501776,
+  "dev_metrics": {
+    "eval_loss": 1.5027735233306885,
+    "eval_accuracy": 0.56,
+    "eval_precision_macro": 0.4845884872709323,
+    "eval_recall_macro": 0.49018032212533047,
+    "eval_f1_macro": 0.4796893746501936,
+    "eval_runtime": 3.2497,
+    "eval_samples_per_second": 92.316,
+    "eval_steps_per_second": 11.693,
+    "epoch": 5.0
+  },
+  "test_metrics": {
+    "test_loss": 1.5922578573226929,
+    "test_accuracy": 0.55,
+    "test_precision_macro": 0.4848516867747637,
+    "test_recall_macro": 0.49044431135309413,
+    "test_f1_macro": 0.4846811590821702,
+    "test_runtime": 3.5041,
+    "test_samples_per_second": 85.614,
+    "test_steps_per_second": 10.844,
+    "epoch": 5.0
+  }
+}

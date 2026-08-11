@@ -33,6 +33,7 @@ def run(
     dev_csv: str = None,
     test_csv: str = None,
     save_model_dir: str = None,
+    add_mask_tokens: bool = False,
 ):
     train_df = pd.read_csv(train_csv) if train_csv else load_train()
     dev_df = pd.read_csv(dev_csv) if dev_csv else load_dev()
@@ -49,6 +50,7 @@ def run(
         batch_size=batch_size,
         use_cpu=use_cpu,
         seed=seed,
+        add_mask_tokens=add_mask_tokens,
     )
     elapsed = time.perf_counter() - start
     print(f"\nTotal train+eval time: {elapsed:.1f}s")
@@ -82,6 +84,7 @@ if __name__ == "__main__":
     parser.add_argument("--test-csv", type=str, default=None)
     parser.add_argument("--save-model-dir", type=str, default=None)
     parser.add_argument("--metrics-out", type=str, default=None, help="Path to write dev/test metrics as JSON")
+    parser.add_argument("--add-mask-tokens", action="store_true", help="Register [MSKn] as real vocabulary tokens (for structure-distilled input)")
     args = parser.parse_args()
 
     _, _, dev_metrics, test_metrics, elapsed = run(
@@ -95,6 +98,7 @@ if __name__ == "__main__":
         dev_csv=args.dev_csv,
         test_csv=args.test_csv,
         save_model_dir=args.save_model_dir,
+        add_mask_tokens=args.add_mask_tokens,
     )
 
     if args.metrics_out:

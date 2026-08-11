@@ -1,0 +1,7 @@
+{
+  "model_name": "distilbert-base-uncased",
+  "seed": 42,
+  "test_metrics": {
+    "test_f1_macro": 0.49477372702139466
+  }
+}
