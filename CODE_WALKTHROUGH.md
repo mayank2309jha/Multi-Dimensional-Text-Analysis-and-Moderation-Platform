@@ -206,6 +206,8 @@ The `if __name__ == "__main__":` block wires up `argparse` flags (`--data-path`,
 
 **Why every heavy import (`transformers`, `tensorflow`) is inside its function, not at the top of the file**: this module is imported by `main.py` too (for the classical-only `save_model_bundle`/`load_model_bundle` functions), and a top-level `import tensorflow` would force every classical-only run to have TensorFlow installed for a code path it never touches.
 
+- **`load_fallacy_bundle(path)`** (Phase 7) — the same HF `save_pretrained()`-format loader as `load_transformer_bundle`, kept as a separate function rather than reused directly, so the two model families' loaders can diverge independently (the fallacy models needed a resized embedding matrix for the mask-token vocabulary — `src/fallacy/train.py` — the toxicity DistilBERT never will). `FALLACY_BASELINE_DIR`/`FALLACY_STRUCTAWARE_DIR` point at the two deployed variants.
+
 **Bugs this file prevents**: model/vectorizer mismatches (classical); silently mis-vectorized RNN input from a missing/wrong vocabulary; forcing unnecessary heavy dependencies onto code paths that don't need them.
 
 **Interview questions**: Q45, Q71-72 in `INTERVIEW_GUIDE.md`.
@@ -224,7 +226,10 @@ The `if __name__ == "__main__":` block wires up `argparse` flags (`--data-path`,
 
 - **`predict_rnn(text, loaded, model_name)`** — raw text → the loaded `TextVectorization` layer → the model's sigmoid output directly, no separate scoring branch needed since Keras' binary output is already a calibrated-by-training-objective probability in `[0, 1]`.
 
-**Bugs this file prevents**: presenting an SVM's raw decision-function margin as if it were a calibrated probability without caveat; applying classical-only preprocessing to a transformer input at inference time (the exact inverse of the training-time mistake this project is built around avoiding).
+- **`predict_fallacy_baseline(text, loaded, model_name)`** (Phase 7) — reuses `src/fallacy/evaluate.py`'s `predict()` directly rather than reimplementing inference a third time; returns the predicted label, its confidence, and a top-3 breakdown (not just top-1 — with 13 classes and real confusion between related fallacy types, showing the runner-up predictions is meaningfully more useful than a bare label).
+- **`predict_fallacy_structaware(text, loaded, model_name)`** (Phase 7) — applies `distill_structure()` to the input *before* calling `predict_fallacy_baseline`, since that's the only input representation this model variant was ever trained on; returns the masked text alongside the prediction so a caller (the UI, specifically) can show what the model actually saw, not just what the user typed.
+
+**Bugs this file prevents**: presenting an SVM's raw decision-function margin as if it were a calibrated probability without caveat; applying classical-only preprocessing to a transformer input at inference time (the exact inverse of the training-time mistake this project is built around avoiding); evaluating the structure-aware fallacy model on raw text it was never trained to see.
 
 ---
 
@@ -243,6 +248,8 @@ The `if __name__ == "__main__":` block wires up `argparse` flags (`--data-path`,
 - **`GET /health`** — a lighter summary (`status: "ok"` + the list of currently-available model keys) for uptime/liveness checks that don't need the full detail `/models` provides.
 
 - **`POST /predict`** — validates non-empty text first (422 if empty — a client error, not a server error); resolves which model to use — an explicit `req.model` if given, else the first available key walking `DEFAULT_ORDER = ["distilbert", "rnn", "classical"]` (best-available-by-capacity default); 503s with a specific message if the requested/resolved model isn't actually loaded; otherwise calls that model's predictor function and returns its result directly as the response body (FastAPI validates the shape against `PredictResponse` automatically, via Pydantic).
+
+- **`_fallacy_registry` / `FALLACY_LOADERS` / `GET /fallacy/models` / `POST /fallacy/predict`** (Phase 7) — a second, parallel registry, not folded into the toxicity one, because the fallacy task's response shape is genuinely different (13-class confidence + top-3, no single "toxic_score"). `_populate_registry(registry, loaders)` was factored out of the original single-registry `_load_models()` specifically so both registries share the exact same per-model try/except loading logic without duplicating it — the DRY refactor Phase 7 needed, not a rewrite of the pattern itself.
 
 **Bugs/design failures this file prevents**: one model's load failure taking down predictions for the other two; a client unable to tell *why* a model isn't available (missing artifact vs. missing dependency vs. something else) without reading server logs; requests silently defaulting to a worse model with no way to force a specific one.
 
@@ -266,7 +273,9 @@ The `if __name__ == "__main__":` block wires up `argparse` flags (`--data-path`,
 
 - **Main body** — resolves `choices` (either from the API's `/models` response, or from `_available_locally()`), shows a warning if nothing's available at all, otherwise renders a model-selector dropdown + text input + "Check" button, and on click either POSTs to `/predict` or calls the local predictor function directly, then renders the result (red/green status box + a toxicity-score metric if the model provided one).
 
-**Bugs this file prevents**: reloading model weights on every UI interaction; the NLTK-download-on-first-click latency/robustness issue; a UI that crashes outright if one of the three models isn't present, instead of just not offering it as an option.
+- **Fallacy tab** (Phase 7, `st.tabs`) — a second tab alongside toxicity, with its own model selector (baseline vs. structure-aware — both exposed, not just the more accurate one, since the point is letting a user directly feel the accuracy/robustness trade-off from Phases 4-6 rather than a UI silently deciding it for them), and a caption showing the structure-aware model's actual masked input when that variant is selected.
+
+**Bugs this file prevents**: reloading model weights on every UI interaction; the NLTK-download-on-first-click latency/robustness issue; a UI that crashes outright if one of the three models isn't present, instead of just not offering it as an option; (found via this phase's own real browser testing, not by inspection) `_load()` silently dropping the display name for non-classical models, which crashed `predict_transformer` — see `DEVELOPER_GUIDE.md` §28 for the full story and why it took an actual browser run, not a code read, to surface.
 
 **Interview questions**: Q73, Q77-78 in `INTERVIEW_GUIDE.md`.
 

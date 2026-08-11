@@ -127,6 +127,10 @@ python analyze_phase4_results.py
 python run_phase4_5_unsupervised.py
 python run_phase5_paraphrase_invariance.py
 python run_fallacy_lime_examples.py
+
+# Serve it — the same API/UI now also serve the fallacy module (Phase 7)
+uvicorn deployment.api:app --reload --port 8000   # POST /fallacy/predict, GET /fallacy/models
+streamlit run deployment/streamlit_app.py          # "Logical Fallacy Detection" tab
 ```
 
 ## Project structure
@@ -212,7 +216,6 @@ RNN and DistilBERT training run on Kaggle via `kaggle/toxic_chat_rnn_finetune.ip
 - Live public deployment (HF Spaces / Render) — in progress.
 - Zero-shot LLM baseline as an additional comparison row (optional; see `DEVELOPER_GUIDE.md` for why it's scoped as optional, not required).
 - Serve the RNN in production once its `TextVectorization` vocabulary is re-exported from Kaggle (the saved model currently lacks it — documented in `DEVELOPER_GUIDE.md`).
-- Integrate the fallacy module into the shared model registry and Streamlit UI (Phase 7).
 - Deploy the fallacy module alongside the existing toxicity models (Phase 8).
 - A faithful (not simplified) replication of the paper's coreference-based structure distillation and NLI-hypothesis-matching architecture — the current simplified version's accuracy gap versus baseline is likely explained by both of these being absent (see `DEVELOPER_GUIDE.md`).
 
@@ -220,4 +223,4 @@ RNN and DistilBERT training run on Kaggle via `kaggle/toxic_chat_rnn_finetune.ip
 
 - [`DEVELOPER_GUIDE.md`](DEVELOPER_GUIDE.md) — full architecture, every design decision and trade-off, data flow, what broke and why.
 - [`CODE_WALKTHROUGH.md`](CODE_WALKTHROUGH.md) — file-by-file: what each function does, why, and what it prevents.
-- [`INTERVIEW_GUIDE.md`](INTERVIEW_GUIDE.md) — 143 project-specific interview questions with answers.
+- [`INTERVIEW_GUIDE.md`](INTERVIEW_GUIDE.md) — 147 project-specific interview questions with answers.

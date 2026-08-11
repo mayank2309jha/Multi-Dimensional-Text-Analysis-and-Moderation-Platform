@@ -559,6 +559,20 @@ One concrete example worth keeping in mind for the accuracy side of the story to
 
 ---
 
-## 28. Interview questions
+## 28. Integrating the fallacy module into the product (Phase 7)
+
+The fallacy module reuses the existing "try each loader independently, report per-model availability" registry pattern from §12-14 — but as a **second, parallel registry** (`_fallacy_registry`, `FALLACY_LOADERS`), not folded into the existing toxicity one. Deliberate, not incidental: the fallacy task's response shape is genuinely different (13-class confidence + top-3 breakdown, no single "toxic_score" concept), so forcing it through `PredictResponse`'s binary-shaped schema would mean either a lossy shared schema or a pile of task-specific optional fields on one response model. A second endpoint (`/fallacy/predict`, `/fallacy/models`) with its own `FallacyPredictResponse` keeps both contracts clean. `_populate_registry()` was factored out of the old single-registry `_load_models()` specifically to support this — both registries now share the exact same loading/fallback logic without duplicating it.
+
+Both fallacy model variants (`fallacy_baseline`, `fallacy_structaware`) are exposed as selectable options, not just the more accurate one — deliberately, since the point of shipping both is letting a user directly experience the accuracy/robustness trade-off from Phases 4-6, not silently picking a winner for them. `predict_fallacy_structaware()` applies `distill_structure()` to the input before inference (since that's what the model actually saw during training) and returns the masked text in the response — so the UI can show, not just tell, what "structure-aware" means for a given input.
+
+### A real bug this Phase's testing caught
+
+Per this project's own stated practice ("test the golden path and edge cases in a browser for UI changes, don't just claim success"), the Streamlit integration was verified with a real headless-browser run (Playwright), not just a code read-through. It caught a genuine, pre-existing bug in the *original* toxicity UI code, unrelated to the fallacy work itself: `_load()` discarded the hardcoded display name for the `distilbert`/`rnn` keys (`_, loader, _ = MODEL_OPTIONS[key]; return loader()`), so `local_models[key]` held a bare `(model, tokenizer)` tuple instead of the expected `((model, tokenizer), display_name)` shape. Downstream, `loaded, display_name = local_models[model_key]` silently unpacked `loaded=model, display_name=tokenizer`, and `predict_transformer` crashed trying to unpack `model` itself as `(model, tokenizer)` a second time — visible in the browser as `"Prediction failed: cannot unpack non-iterable DistilBertForSequenceClassification object"`.
+
+This had evidently never been caught before, which is itself the point worth remembering: a code read-through of `_load()` looks locally reasonable at each line, and the bug only becomes visible by actually clicking the button and watching what happens — exactly the gap between "I read the code" and "I ran the app" that this project's own testing philosophy exists to close. Fixed by having `_load()` return the display name alongside the loaded object unconditionally, for every key, not just the classical one.
+
+---
+
+## 29. Interview questions
 
 Kept out of this document on purpose to avoid two sources of truth — the full, dedicated set is in [`INTERVIEW_GUIDE.md`](INTERVIEW_GUIDE.md).

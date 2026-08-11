@@ -1,6 +1,6 @@
 # Interview Guide
 
-143 project-specific questions with answers, organized by topic. Written to be re-read before an interview, not memorized verbatim — the goal is to internalize the *reasoning*, since a good interviewer will follow up on any answer.
+147 project-specific questions with answers, organized by topic. Written to be re-read before an interview, not memorized verbatim — the goal is to internalize the *reasoning*, since a good interviewer will follow up on any answer.
 
 ---
 
@@ -475,6 +475,18 @@ A concrete, per-token version of what Phases 4 and 5 already showed numerically:
 **143. Did you find any individual example where structure-aware actually won?**
 Yes, worth having on hand rather than only citing the aggregate: "The Philippines is in poverty because of poor people" (true label: circular reasoning) — baseline mispredicted it as false causality, structure-aware got the true label right. The aggregate accuracy still favors baseline overall, but this is a concrete reminder that "loses on average" isn't "loses everywhere," and a good example to walk through if asked to defend the structure-aware approach's value despite the net-negative accuracy result.
 
+**144. Why does the fallacy module get its own API endpoint instead of extending `/predict`?**
+The response shape is genuinely different, not just a variant of the same thing — 13-class confidence plus a top-3 breakdown, versus a single binary `toxic_score`. Forcing both through one Pydantic response model means either a lossy shared schema or a pile of task-specific optional fields bolted onto one response. A second endpoint with its own `FallacyPredictResponse` keeps both contracts clean, and reuses the exact same per-model try/except registry pattern via a small refactor (`_populate_registry`, extracted so both registries share it) rather than duplicating that logic.
+
+**145. Why expose both fallacy model variants in the UI instead of just shipping the more accurate one?**
+Because the actual finding — accuracy vs. robustness trade-off — is more useful to a user (and a more honest product decision) shown, not decided for them. Letting someone paste the same argument into both models and see the difference is a more compelling demonstration of Phases 4-6's findings than a single silently-chosen "best" model would be.
+
+**146. Tell me about a bug you found through actual UI testing rather than reading code.**
+`_load()` in the Streamlit app discarded the hardcoded display name for the DistilBERT/RNN toxicity models — a pre-existing bug in code written before this extension, invisible on a read-through because each line looks locally reasonable. It only surfaced when the toxicity tab was driven in a real headless browser (Playwright) and the "Check" button was actually clicked: `predict_transformer` crashed trying to unpack a bare model object as `(model, tokenizer)`. This is exactly why this project's own standard is "test the golden path in a browser for UI changes," not "read the code and assume it's fine" — a static review of this function would very plausibly have missed it, the same way it evidently did the first time this code was written.
+
+**147. How did you verify the fallacy API/UI integration actually worked, not just that it imported cleanly?**
+Two independent checks: a live `curl` round-trip against the running FastAPI service (`/fallacy/predict` on the textbook ad-populum sentence "everyone believes this so it must be true" — correctly classified at 91-93% confidence by both variants, with the structure-aware response's `masked_text` field confirming the masking pipeline runs correctly through the deployed inference path, not just training), and a headless-browser Playwright run against the actual Streamlit app, screenshotting both tabs after real interaction (select model, type text, click button) — which is what caught Q146's bug.
+
 ---
 
-*143 questions. Answers are meant as a grounded starting point, not a script — the strongest interview answers here will reference the actual numbers and code paths from `DEVELOPER_GUIDE.md` and `CODE_WALKTHROUGH.md` from memory, not recite this document.*
+*147 questions. Answers are meant as a grounded starting point, not a script — the strongest interview answers here will reference the actual numbers and code paths from `DEVELOPER_GUIDE.md` and `CODE_WALKTHROUGH.md` from memory, not recite this document.*
