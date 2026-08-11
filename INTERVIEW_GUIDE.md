@@ -1,6 +1,6 @@
 # Interview Guide
 
-147 project-specific questions with answers, organized by topic. Written to be re-read before an interview, not memorized verbatim — the goal is to internalize the *reasoning*, since a good interviewer will follow up on any answer.
+151 project-specific questions with answers, organized by topic. Written to be re-read before an interview, not memorized verbatim — the goal is to internalize the *reasoning*, since a good interviewer will follow up on any answer.
 
 ---
 
@@ -487,6 +487,18 @@ Because the actual finding — accuracy vs. robustness trade-off — is more use
 **147. How did you verify the fallacy API/UI integration actually worked, not just that it imported cleanly?**
 Two independent checks: a live `curl` round-trip against the running FastAPI service (`/fallacy/predict` on the textbook ad-populum sentence "everyone believes this so it must be true" — correctly classified at 91-93% confidence by both variants, with the structure-aware response's `masked_text` field confirming the masking pipeline runs correctly through the deployed inference path, not just training), and a headless-browser Playwright run against the actual Streamlit app, screenshotting both tabs after real interaction (select model, type text, click button) — which is what caught Q146's bug.
 
+**148. What did you find when preparing the Docker build for the fallacy module?**
+No `.dockerignore` existed at all — every build was sending the entire project (`.git/`, raw dataset, results, notebooks) into the build context. Concretely costly with the fallacy work specifically: `COPY models/ models/` was about to ship all 9 fallacy model variants — the two actually deployed, plus 4 experimental multi-seed artifacts and a BERT-base backbone-comparison model, roughly 1.4GB of pure research artifacts with no deployment code path. Added a `.dockerignore` excluding both the generically-irrelevant directories and the specific unused model variants.
+
+**149. Why not just merge the Dockerfile's separate RUN steps into one, like a Docker linter suggests?**
+Because it would trade away the exact layer-caching benefit the file's `COPY` ordering already exists to preserve (documented at Q77-78) — separate `RUN` steps mean a future change to, say, the spaCy download doesn't force re-running the slow `pip install` layer too. A generic lint suggestion isn't automatically right for every codebase; this one conflicts with a deliberate, already-documented design choice.
+
+**150. How did you verify the deployment build actually worked, not just that `docker build` exited 0?**
+Ran the container and hit `/health`, `/predict`, and `/fallacy/predict` (both variants) directly over HTTP against the running container — confirming spaCy's baked-in model genuinely works inside the container (the structure-aware response's `masked_text` field came back correctly populated, not an error) and that the fallacy additions didn't break the existing toxicity endpoints. Building successfully and serving correctly are different claims; only the second one is what "it works" actually means.
+
+**151. Is the fallacy module actually live/deployed right now?**
+No — the image is built, verified, and ready, but pushing it to Render or HF Spaces needs account/login access that wasn't available in the environment this work was done in. Worth being precise about this distinction under questioning: "deployment-ready, verified locally" and "live in production" are different claims, and conflating them would be exactly the kind of overclaiming this project's own culture (§H, the bug-fixing story) argues against.
+
 ---
 
-*147 questions. Answers are meant as a grounded starting point, not a script — the strongest interview answers here will reference the actual numbers and code paths from `DEVELOPER_GUIDE.md` and `CODE_WALKTHROUGH.md` from memory, not recite this document.*
+*151 questions. Answers are meant as a grounded starting point, not a script — the strongest interview answers here will reference the actual numbers and code paths from `DEVELOPER_GUIDE.md` and `CODE_WALKTHROUGH.md` from memory, not recite this document.*

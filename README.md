@@ -216,11 +216,11 @@ RNN and DistilBERT training run on Kaggle via `kaggle/toxic_chat_rnn_finetune.ip
 - Live public deployment (HF Spaces / Render) — in progress.
 - Zero-shot LLM baseline as an additional comparison row (optional; see `DEVELOPER_GUIDE.md` for why it's scoped as optional, not required).
 - Serve the RNN in production once its `TextVectorization` vocabulary is re-exported from Kaggle (the saved model currently lacks it — documented in `DEVELOPER_GUIDE.md`).
-- Deploy the fallacy module alongside the existing toxicity models (Phase 8).
+- Push the built, locally-verified image (Phase 8: Docker build tested, 1.95GB, all endpoints confirmed working) to Render or HF Spaces — needs deploy-platform account access this environment doesn't have.
 - A faithful (not simplified) replication of the paper's coreference-based structure distillation and NLI-hypothesis-matching architecture — the current simplified version's accuracy gap versus baseline is likely explained by both of these being absent (see `DEVELOPER_GUIDE.md`).
 
 ## Docs
 
 - [`DEVELOPER_GUIDE.md`](DEVELOPER_GUIDE.md) — full architecture, every design decision and trade-off, data flow, what broke and why.
 - [`CODE_WALKTHROUGH.md`](CODE_WALKTHROUGH.md) — file-by-file: what each function does, why, and what it prevents.
-- [`INTERVIEW_GUIDE.md`](INTERVIEW_GUIDE.md) — 147 project-specific interview questions with answers.
+- [`INTERVIEW_GUIDE.md`](INTERVIEW_GUIDE.md) — 151 project-specific interview questions with answers.

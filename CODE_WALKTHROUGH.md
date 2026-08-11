@@ -299,7 +299,11 @@ The NLTK-download `RUN` step is the one line worth explaining unprompted: it exi
 
 `COPY` order matters for Docker layer caching: `requirements.txt` is copied and installed *before* the application code, so changing a source file doesn't invalidate the (slow) pip-install layer on a rebuild — only changing `requirements.txt` does.
 
-**Interview questions**: Q77-78 in `INTERVIEW_GUIDE.md`; "why slim base image" (smaller attack surface and image size than the full `python` image, at the cost of needing to be aware some C-extension packages might need build tools not present in `-slim` — not an issue for this project's dependency set).
+**Phase 8 additions**: `RUN python -m spacy download en_core_web_sm` — same bake-in-at-build-time reasoning as the NLTK step directly above it, needed for the structure-aware fallacy model's masking step at request time. The four separate `RUN` steps (torch, requirements, NLTK, spaCy) are deliberately *not* merged into one, despite what a Docker linter will suggest — merging them would mean any future change to the spaCy/NLTK step invalidates and re-runs the slow pip-install layer too, which is exactly the caching benefit this file's `COPY` ordering already exists to preserve.
+
+**`../.dockerignore`** (added in Phase 8, didn't exist before) — excludes `.git/`, the raw dataset, `results/`, notebooks, and specifically the experimental fallacy model variants (multi-seed baseline/structure-aware runs, the BERT-base backbone comparison) that `deployment/model_io.py` never actually loads. Before this existed, every build sent the entire project into the build context and `COPY models/ models/` would have shipped ~1.4GB of models with no deployment code path — caught by actually inspecting `models/`'s real disk usage before trusting the build, not by assumption.
+
+**Interview questions**: Q77-78 in `INTERVIEW_GUIDE.md`; "why slim base image" (smaller attack surface and image size than the full `python` image, at the cost of needing to be aware some C-extension packages might need build tools not present in `-slim` — not an issue for this project's dependency set); Section K for the Phase 8 additions specifically.
 
 ---
 

@@ -573,6 +573,20 @@ This had evidently never been caught before, which is itself the point worth rem
 
 ---
 
-## 29. Interview questions
+## 29. Deployment prep for the fallacy module (Phase 8)
+
+Two changes to the Dockerfile/build, both following the existing project's own established pattern rather than inventing a new one.
+
+**spaCy model baked in at build time.** `predict_fallacy_structaware` needs `en_core_web_sm` loaded at request time to mask incoming text before inference. Exactly the same reasoning as the existing NLTK bake-in (§14): don't let a fresh container's *first real request* block on a network download with no guarantee the platform allows that egress at request time — `RUN python -m spacy download en_core_web_sm` at build time instead.
+
+**A real gap found while testing the build: no `.dockerignore` existed at all.** Every `docker build` was sending the *entire* project directory into the build context — `.git/`, the raw dataset, `results/`, `notebooks_archive/`, `kaggle/` — none of it needed to serve predictions. Concretely costly here specifically: `COPY models/ models/` was about to ship all 9 fallacy model variants (the deployed baseline + structure-aware, but also 4 experimental multi-seed artifacts and the BERT-base backbone-comparison model, §22/§24) — roughly 1.4GB of pure research artifacts with no code path that ever loads them in `deployment/model_io.py`. Added a `.dockerignore` excluding both the always-irrelevant directories and, explicitly, the specific model variants that aren't wired into deployment. Final image: 1.95GB.
+
+**Verified, not assumed, before calling it done.** Built the image locally, ran the container, and hit `/health`, `/predict`, `/fallacy/predict` (both variants) directly against the running container over HTTP — confirming not just that the image builds, but that spaCy's baked-in model actually works inside the container (the structure-aware response's `masked_text` field came back correctly populated) and that none of the fallacy additions broke the existing toxicity endpoints.
+
+**What's left, and why it's not done here**: actually pushing this image to Render or HF Spaces needs an account/login on those platforms, which this environment doesn't have. Everything up to that point — the build, the image, the verification — is complete and reproducible; the remaining step is a manual push, not an engineering gap.
+
+---
+
+## 30. Interview questions
 
 Kept out of this document on purpose to avoid two sources of truth — the full, dedicated set is in [`INTERVIEW_GUIDE.md`](INTERVIEW_GUIDE.md).
