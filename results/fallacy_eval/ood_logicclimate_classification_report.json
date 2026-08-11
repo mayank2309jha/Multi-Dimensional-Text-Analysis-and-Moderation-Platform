@@ -1,0 +1,93 @@
+{
+  "ad hominem": {
+    "precision": 0.42857142857142855,
+    "recall": 0.1875,
+    "f1-score": 0.2608695652173913,
+    "support": 16.0
+  },
+  "ad populum": {
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1-score": 0.0,
+    "support": 5.0
+  },
+  "appeal to emotion": {
+    "precision": 0.14285714285714285,
+    "recall": 0.11538461538461539,
+    "f1-score": 0.1276595744680851,
+    "support": 26.0
+  },
+  "circular reasoning": {
+    "precision": 0.1,
+    "recall": 1.0,
+    "f1-score": 0.18181818181818182,
+    "support": 1.0
+  },
+  "equivocation": {
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1-score": 0.0,
+    "support": 4.0
+  },
+  "fallacy of credibility": {
+    "precision": 0.1111111111111111,
+    "recall": 0.1,
+    "f1-score": 0.10526315789473684,
+    "support": 20.0
+  },
+  "fallacy of extension": {
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1-score": 0.0,
+    "support": 5.0
+  },
+  "fallacy of logic": {
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1-score": 0.0,
+    "support": 17.0
+  },
+  "fallacy of relevance": {
+    "precision": 0.10526315789473684,
+    "recall": 0.09090909090909091,
+    "f1-score": 0.0975609756097561,
+    "support": 22.0
+  },
+  "false causality": {
+    "precision": 0.14084507042253522,
+    "recall": 0.625,
+    "f1-score": 0.22988505747126436,
+    "support": 16.0
+  },
+  "false dilemma": {
+    "precision": 1.0,
+    "recall": 0.16666666666666666,
+    "f1-score": 0.2857142857142857,
+    "support": 6.0
+  },
+  "faulty generalization": {
+    "precision": 0.08695652173913043,
+    "recall": 0.07142857142857142,
+    "f1-score": 0.0784313725490196,
+    "support": 28.0
+  },
+  "intentional": {
+    "precision": 0.35,
+    "recall": 0.15555555555555556,
+    "f1-score": 0.2153846153846154,
+    "support": 45.0
+  },
+  "accuracy": 0.14691943127962084,
+  "macro avg": {
+    "precision": 0.18966187943046808,
+    "recall": 0.19326496153419231,
+    "f1-score": 0.12173744508671816,
+    "support": 211.0
+  },
+  "weighted avg": {
+    "precision": 0.1973826729990105,
+    "recall": 0.14691943127962084,
+    "f1-score": 0.13842330587811474,
+    "support": 211.0
+  }
+}

@@ -56,8 +56,11 @@ def train(
     batch_size: int = 8,
     output_dir=None,
     use_cpu: bool = False,
+    seed: int = None,
 ):
-    output_dir = output_dir or (config.PROJECT_ROOT / "results" / "fallacy_distilbert_run")
+    seed = seed if seed is not None else config.RANDOM_SEED
+    safe_model_name = model_name.replace("/", "__")
+    output_dir = output_dir or (config.PROJECT_ROOT / "results" / f"fallacy_{safe_model_name}_seed{seed}_run")
 
     tokenizer = AutoTokenizer.from_pretrained(model_name)
     model = AutoModelForSequenceClassification.from_pretrained(
@@ -83,7 +86,7 @@ def train(
         metric_for_best_model="f1_macro",
         logging_strategy="epoch",
         report_to=[],
-        seed=config.RANDOM_SEED,
+        seed=seed,
         use_cpu=use_cpu,
     )
 

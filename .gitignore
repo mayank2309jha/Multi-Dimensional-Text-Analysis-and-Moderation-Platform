@@ -9,5 +9,6 @@ models/rnn/
 models/fallacy_distilbert/
 models/fallacy_*/
 data/fallacy/*.csv
+results/fallacy_*_run/
 hf_space_staging/
 .DS_Store

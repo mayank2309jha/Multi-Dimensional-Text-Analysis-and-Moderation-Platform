@@ -1,0 +1,27 @@
+{
+  "model_name": "bert-base-uncased",
+  "seed": 42,
+  "elapsed_seconds": 1166.4440964169917,
+  "dev_metrics": {
+    "eval_loss": 1.114351749420166,
+    "eval_accuracy": 0.6566666666666666,
+    "eval_precision_macro": 0.5807830163670841,
+    "eval_recall_macro": 0.6013501511712444,
+    "eval_f1_macro": 0.578212413305581,
+    "eval_runtime": 7.4661,
+    "eval_samples_per_second": 40.181,
+    "eval_steps_per_second": 5.09,
+    "epoch": 5.0
+  },
+  "test_metrics": {
+    "test_loss": 1.4063316583633423,
+    "test_accuracy": 0.6066666666666667,
+    "test_precision_macro": 0.6141694764735078,
+    "test_recall_macro": 0.5527396045106244,
+    "test_f1_macro": 0.5609288528412291,
+    "test_runtime": 10.634,
+    "test_samples_per_second": 28.212,
+    "test_steps_per_second": 3.573,
+    "epoch": 5.0
+  }
+}
