@@ -1,0 +1,99 @@
+{
+  "clustering": {
+    "raw_text": {
+      "nmi": 0.1720118829649218,
+      "ari": 0.037231799766531695
+    },
+    "structure_distilled": {
+      "nmi": 0.1440820215211866,
+      "ari": 0.017832388940827695
+    }
+  },
+  "topic_confound_check": {
+    "chi2": 190.56452107224442,
+    "p_value": 2.9730530069337384e-10,
+    "dof": 84
+  },
+  "topics": {
+    "topic_0": [
+      "true",
+      "red",
+      "know",
+      "new",
+      "make",
+      "really",
+      "people",
+      "year"
+    ],
+    "topic_1": [
+      "people",
+      "fallacy",
+      "don",
+      "senator",
+      "example",
+      "eat",
+      "want",
+      "logical"
+    ],
+    "topic_2": [
+      "people",
+      "new",
+      "fallacy",
+      "cats",
+      "let",
+      "mom",
+      "best",
+      "example"
+    ],
+    "topic_3": [
+      "years",
+      "great",
+      "need",
+      "school",
+      "don",
+      "people",
+      "students",
+      "just"
+    ],
+    "topic_4": [
+      "people",
+      "don",
+      "god",
+      "person",
+      "speaker",
+      "earth",
+      "exist",
+      "prove"
+    ],
+    "topic_5": [
+      "think",
+      "don",
+      "good",
+      "right",
+      "says",
+      "people",
+      "believe",
+      "like"
+    ],
+    "topic_6": [
+      "won",
+      "good",
+      "new",
+      "don",
+      "think",
+      "person",
+      "ll",
+      "college"
+    ],
+    "topic_7": [
+      "just",
+      "want",
+      "know",
+      "don",
+      "think",
+      "people",
+      "ban",
+      "government"
+    ]
+  }
+}
