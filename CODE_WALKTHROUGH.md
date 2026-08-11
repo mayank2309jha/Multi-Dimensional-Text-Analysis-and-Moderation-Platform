@@ -344,4 +344,169 @@ The final cell also saves `vectorize_layer.get_vocabulary()` to `vocabulary.json
 
 ---
 
+## `src/fallacy/data.py`
+
+**Purpose**: LOGIC dataset loading — the fallacy-module equivalent of `src/data/load.py`, kept as a fully separate module since the two tasks share no loading logic beyond "read a CSV, encode a label column."
+
+- **`FALLACY_LABELS` / `LABEL2ID` / `ID2LABEL`** — the 13 fallacy classes, sorted alphabetically for a deterministic ID assignment (matters for reproducibility: re-running the loader always produces the same label→ID mapping without needing to persist it separately).
+- **`_load_split(filename, label_column)`** — the one shared implementation behind `load_train()`/`load_dev()`/`load_test()`/`load_climate_test()`. Takes `label_column` as a parameter specifically because `climate_test.csv` uses a different column name (`logical_fallacies`) than the `edu_*.csv` splits (`updated_label`) — discovered by inspecting the raw CSV headers directly rather than assuming schema consistency across files from the same source repo.
+- Filters to rows whose label is actually in `LABEL2ID` (`df[label_column].isin(LABEL2ID)`) — defensive against any stray/malformed label value in the raw data silently becoming a wrong integer downstream.
+
+**Bugs this file prevents**: a silent column-name mismatch on the climate challenge set (verified directly against the raw CSV before writing the loader, not assumed from the paper's description); label values outside the known 13 classes propagating as undefined behavior instead of being filtered out explicitly.
+
+**Interview questions**: Section K, `INTERVIEW_GUIDE.md`.
+
+---
+
+## `src/fallacy/train.py`
+
+**Purpose**: DistilBERT/BERT fine-tuning for 13-way fallacy classification — same `Trainer`/`TrainingArguments` shape as `src/models/transformer.py`, adapted for a small, imbalanced, multi-class task.
+
+- **`compute_metrics`** — macro-averaged precision/recall/F1, not the binary metrics the toxicity model uses. Macro treats every class equally regardless of frequency, which matters directly here: `equivocation` (39 examples) and `faulty generalization` (319 examples) are both in this dataset, and a micro/weighted average would let good performance on the large classes hide poor performance on the small ones.
+- **`add_mask_tokens` parameter** — the fix for a real bug found during Phase 4 (`DEVELOPER_GUIDE.md` §24): `[MSK1]` isn't a real token to a pretrained tokenizer by default, so it shatters into 5 meaningless WordPiece fragments (`'[', 'ms', '##k', '##1', ']'`) with no learned meaning, and different mask IDs become indistinguishable after subword splitting. When `True`, registers `[MSK1]`...`[MSK61]` (61 = the highest mask ID actually used across the structure-distilled splits) as real vocabulary via `tokenizer.add_tokens()`, then calls `model.resize_token_embeddings(len(tokenizer))` so each new token gets a learnable embedding row. Gated behind a flag, not always-on, so the baseline (raw-text) runs are architecturally unaffected — the bug only existed on the structure-aware path, and keeping the baseline path untouched avoids re-litigating an already-validated result.
+- **`output_dir` naming includes both `model_name` and `seed`** — a bug fixed mid-project: the original implementation hardcoded `results/fallacy_distilbert_run` regardless of which model/seed was training, which would have let a BERT-base run silently overwrite a DistilBERT run's checkpoint directory. Fixed to `results/fallacy_{model_name}_seed{seed}_run`.
+- **`load_best_model_at_end=True` + `metric_for_best_model="f1_macro"`** — same checkpoint-selection fix already applied to the toxicity RNN (§7, `DEVELOPER_GUIDE.md`), for the same reason: without it, whatever epoch runs last gets saved, not the best one.
+
+**Bugs this file prevents**: mask tokens fragmenting into meaningless subwords (the core Phase 4 bug); different experiment runs silently clobbering each other's saved checkpoints; saving a worse-than-best epoch's weights.
+
+**Interview questions**: Section K, `INTERVIEW_GUIDE.md`.
+
+---
+
+## `src/fallacy/evaluate.py`
+
+**Purpose**: confusion matrix, per-class report, and calibration analysis for the fallacy classifier — depth the binary toxicity model's evaluation never needed.
+
+- **`predict(model, tokenizer, texts, ...)`** — batched inference under `torch.no_grad()`, returns both hard predictions (`argmax`) and full softmax probabilities — the probabilities are what calibration analysis needs; a bare prediction array can't distinguish "correctly confident" from "correctly lucky."
+- **`confusion_matrix_report`** — a 13-class confusion matrix (seaborn heatmap) plus `sklearn.classification_report` as both JSON and CSV. A 13-class problem hides far more in one aggregate F1 number than a 2-class one does; this is what actually shows *which* fallacy types the model conflates.
+- **`expected_calibration_error` / `reliability_diagram`** — bins predictions into confidence deciles, computes the weighted gap between confidence and actual accuracy per bin (ECE), plots a reliability diagram. Not present anywhere in the toxicity pipeline — added specifically because the OOD result needed a way to distinguish "the model is more often wrong" from "the model is wrong *and doesn't know it*," which only calibration analysis (not accuracy alone) can show.
+
+**Bugs this file prevents**: a JSON serialization crash from `numpy.float32` objects not being natively JSON-serializable (fixed by explicit `float()` casts in the calibration bin stats) — a small but real bug caught on the first real run, not a hypothetical.
+
+**Interview questions**: Section K, `INTERVIEW_GUIDE.md`.
+
+---
+
+## `src/fallacy/structure.py`
+
+**Purpose**: structure distillation — the simplified approximation of Jin et al.'s coreference+SBERT masking pipeline, central to the whole extension's hypothesis test (full reasoning in `DEVELOPER_GUIDE.md` §23).
+
+- **`distill_structure(text, nlp)`** — runs spaCy NER + POS tagging, collects maskable spans (named entities first, then remaining `NOUN`/`PROPN`/`ADJ`/`NUM` tokens not already covered by an entity), assigns each *unique lowercased lemma* a mask ID in order of first appearance, and rebuilds the text left-to-right substituting each span for its mask token. Repeated mentions of the same word share the same mask ID — a lemma-matching approximation of true coreference resolution, verified directly against the paper's own worked example and against a real circular-reasoning case from the dataset (`"...ban Hummers... so we should not ban Hummers"` → both mentions correctly collapse to `[MSK1]`).
+- **`CONTENT_POS = {"NOUN", "PROPN", "ADJ", "NUM"}`** — the content/structure split this file (and, by reuse, `paraphrase.py`) is built around: these get masked; connectives, quantifiers, negation, and verbs don't.
+
+**What this deliberately doesn't do**: distinguish single-occurrence content words (which the paper's coreference-based approach would leave untouched) from repeated/coreferent spans (which it masks) — this version masks *all* content words uniformly. Named as the leading explanation for Phase 4's negative accuracy result, not hidden as an unexplained gap.
+
+**Bugs this file prevents**: none, in the sense of correctness bugs — the honest limitation here isn't a bug, it's a scoped simplification, explicitly documented as such rather than silently passed off as equivalent to the paper's method.
+
+**Interview questions**: Section K, `INTERVIEW_GUIDE.md`.
+
+---
+
+## `src/fallacy/paraphrase.py`
+
+**Purpose**: structure-preserving paraphrase generation for the Phase 5 robustness test — reuses `structure.py`'s exact content/structure split so the paraphrase can't accidentally change whether the fallacy is actually present.
+
+- **`_wordnet_synonym(lemma, spacy_pos, rng)`** — restricted to the **first (most frequent) WordNet sense only**, not pooled across all senses. A real bug found during development: pooling across all senses picked up wildly wrong meanings (`good`→`ripe`, `bad`→`regretful`, `better`→`expert`) because WordNet groups unrelated senses of the same word under one entry.
+- **`ENTITY_SUBSTITUTES`** — small fixed pools (names, countries, organizations) for named entities, since WordNet has no synonyms for proper nouns.
+- **`paraphrase_structure_preserving(text, nlp, seed)`** — two-pass design, the second pass fixing a real bug: spaCy's NER doesn't always tag every mention of the same entity consistently within one document (e.g. "Hummers" caught as PERSON once, missed the second time in the same sentence), which broke exactly the repeated-term structure that matters most for circular-reasoning paraphrases. The second pass re-scans every token and applies the same replacement to any exact text match, regardless of whether NER caught it that specific occurrence.
+
+**Known, documented residual limitation**: the first-sense heuristic reduces but doesn't eliminate sense drift (`roommate`→`roomy`, `government`→`regime`) — a fully faithful fix needs contextual word-sense disambiguation or an LLM, both explicitly out of scope for a free, local, no-external-API paraphraser (a deliberate project-wide choice — no LLM dependency anywhere in this extension).
+
+**Bugs this file prevents**: sense-collision garbling meaning (fixed); inconsistent repeated-entity substitution silently breaking the exact structure the test is designed to probe (fixed).
+
+**Interview questions**: Section K, `INTERVIEW_GUIDE.md`.
+
+---
+
+## `src/fallacy/unsupervised.py`
+
+**Purpose**: Phase 4.5 — clustering and topic-modeling validation that doesn't depend on the supervised classifier's outcome at all, an independent check on the same structure-vs-content hypothesis.
+
+- **`get_embeddings(texts, model_name)`** — mean-pooled last-hidden-state embeddings from a *generic, not fine-tuned* pretrained encoder. Deliberately reuses `transformers`/`torch` (already project dependencies) instead of adding `sentence-transformers` as a new one — a plain `AutoModel` + attention-masked mean pooling gets a usable sentence embedding without a new dependency.
+- **`cluster_and_score`** — K-means (k=13, matching the true class count) scored against true labels via normalized mutual information and adjusted Rand index — both label-agnostic clustering-quality metrics, appropriate here since K-means itself never sees the labels; they're only used afterward to *score* how well the unsupervised structure recovered them.
+- **`topic_model` / `topic_fallacy_crosstab`** — sklearn `LatentDirichletAllocation` over the raw training text, then a chi-square test of independence between topic assignment and true fallacy label — a confound check: if certain topics correlate strongly with certain fallacy types in this small dataset, a classifier could be learning a topic shortcut rather than real fallacy structure, and that's worth knowing regardless of which way it points.
+
+**Bugs this file prevents**: none directly — this is an analysis/validation module, not a correctness-critical path; its value is in the honesty of what it reveals (a real topic-fallacy confound, partially attributable to the dataset's quiz-question phrasing format — `DEVELOPER_GUIDE.md` §25) rather than in preventing a specific failure mode.
+
+**Interview questions**: Section K, `INTERVIEW_GUIDE.md`.
+
+---
+
+## `train_fallacy.py`
+
+**Purpose**: the fallacy module's entry point, mirroring `train_transformer.py`'s shape — same "portable script, CLI flags map onto an importable function" pattern.
+
+- **`--train-csv`/`--dev-csv`/`--test-csv` overrides** — lets the same script train on either the raw LOGIC splits (default, via `src/fallacy/data.py`'s loaders) or the structure-distilled CSVs (Phase 3's output) without touching `data.py`'s canonical loaders at all. This is what lets `run_phase4_experiments.py` drive both the baseline and structure-aware conditions through one training entry point instead of maintaining two near-duplicate scripts.
+- **`--save-model-dir`** — extracts and saves *only* the final model weights + tokenizer via `save_pretrained()`, deliberately separate from the Trainer's own checkpoint directory (which also contains `optimizer.pt` — the AdamW momentum/variance state, roughly 2x the model's own size, needed only for resuming training, useless for inference/deployment). A real disk-usage issue caught in practice: the first fallacy training run left a 767MB checkpoint directory behind, of which only 255MB was the actual usable model.
+- **`--metrics-out`** — writes dev/test metrics as JSON, the input format `analyze_phase4_results.py` aggregates across seeds.
+
+**Bugs this file prevents**: shipping bloated training-checkpoint directories (with unusable optimizer state) as if they were deployable model artifacts, instead of the lean, inference-ready extraction `--save-model-dir` produces.
+
+**Interview questions**: Section K, `INTERVIEW_GUIDE.md`.
+
+---
+
+## `evaluate_fallacy.py`
+
+**Purpose**: Phase 1 driver — runs `src/fallacy/evaluate.py`'s confusion matrix/calibration analysis on both the in-domain test set and the out-of-domain LogicClimate set, in one pass, so both live in the same evaluation artifact rather than being run and compared manually.
+
+**Interview questions**: Section K, `INTERVIEW_GUIDE.md`.
+
+---
+
+## `apply_structure_distillation.py`
+
+**Purpose**: Phase 3 driver — applies `src/fallacy/structure.py`'s masking to all four LOGIC splits (train/dev/test/climate), saving new CSVs alongside the originals. Reports average word count before/after per split, a quick sanity check that masking substitutes tokens (roughly 1:1 word count) rather than deleting or duplicating content.
+
+The output CSVs are gitignored, matching the project's existing convention for `data/*.csv` — regenerable from this one deterministic script rather than committed as static files.
+
+**Interview questions**: Section K, `INTERVIEW_GUIDE.md`.
+
+---
+
+## `run_phase4_experiments.py`
+
+**Purpose**: orchestrates the multi-seed baseline-vs-structure-aware training batch (Phase 4) — 3 seeds each, baseline on raw text, structure-aware on Phase 3's masked text with `--add-mask-tokens` set.
+
+Deliberately skips retraining the baseline for seed=42, reusing the already-trained `models/fallacy_distilbert` — since it was trained with the same default seed before this multi-seed structure existed, retraining it would just burn ~10 minutes reproducing an already-correct result.
+
+**Sequencing note (not in the code, but a real operational decision)**: run sequentially, not in parallel, deliberately — two simultaneous CPU-bound training jobs on the same machine would just slow each other down via CPU contention rather than finishing faster, and (learned earlier in this same project, with the RNN work) simultaneous heavy processes on a laptop are also where memory-pressure crashes tend to happen.
+
+**Interview questions**: Section K, `INTERVIEW_GUIDE.md`.
+
+---
+
+## `analyze_phase4_results.py`
+
+**Purpose**: the statistical rigor layer on top of Phase 4's raw numbers — aggregates the multi-seed results, and runs a **paired bootstrap** on the seed=42 baseline-vs-structure-aware pair.
+
+- **`paired_bootstrap`** — resamples the 300-example test set with replacement 1,000 times; for each resample, computes both models' macro-F1 *on that same resampled set* and records the delta. The 95% CI is the 2.5th/97.5th percentile of that delta distribution — the standard way to ask "given how small this test set is, how much should I trust the sign and magnitude of this specific gap" without needing a parametric assumption about the metric's sampling distribution.
+- **`ensure_seed42_baseline_metrics`** — generates a metrics JSON for the pre-existing `models/fallacy_distilbert` checkpoint (which predates this experiment's file-naming convention) by running inference directly, so it can be aggregated uniformly alongside the other seeds without a special case in the aggregation logic itself.
+
+**Bugs/gaps this file prevents**: reporting a single point-estimate delta (e.g. "-3 points") from a 300-example test set as if it were a settled result, without any indication of how much that number could plausibly move under a different random test sample.
+
+**Interview questions**: Section K, `INTERVIEW_GUIDE.md`.
+
+---
+
+## `run_phase4_5_unsupervised.py`
+
+**Purpose**: Phase 4.5 driver — embeds the test set both ways (raw text, structure-distilled text), clusters and scores both, runs the topic-confound check on the training text, and saves t-SNE visualizations of both embedding spaces colored by true fallacy label (a genuinely useful qualitative complement to the numeric NMI/ARI scores — "does raw text visually separate by fallacy type better than masked text" is easier to see than to infer from two similar-looking NMI numbers alone).
+
+**Interview questions**: Section K, `INTERVIEW_GUIDE.md`.
+
+---
+
+## `run_phase5_paraphrase_invariance.py`
+
+**Purpose**: Phase 5 driver — generates paraphrases of the test set, gets both models' predictions on original vs. paraphrased input, computes flip rates.
+
+Worth noting explicitly in the code's own docstring (and here): the structure-aware model's flip rate is measured on *masked paraphrases* (the paraphrase, then run through `structure.py`'s masking again), not raw paraphrases — since that model's actual input at inference time is always the structure-distilled form. This is what makes the two flip-rate numbers a fair comparison of "how each model actually behaves in practice," not an apples-to-oranges measurement.
+
+Saves qualitative flip examples (`baseline_flip_examples.csv`) alongside the aggregate flip rate — the aggregate number says *how much* the baseline is surface-sensitive; the examples (e.g. the "French"→"Canadians" case, `DEVELOPER_GUIDE.md` §26) are what make that concrete and reproducible rather than an abstract statistic.
+
+**Interview questions**: Section K, `INTERVIEW_GUIDE.md`.
+
+---
+
 *Every file above maps to real, current code — cross-reference against the actual source before an interview to make sure nothing has drifted since this was written.*

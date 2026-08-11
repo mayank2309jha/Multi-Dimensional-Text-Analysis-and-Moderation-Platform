@@ -92,11 +92,52 @@ FastAPI + Streamlit are built, tested, and multi-model (serves whichever of clas
 streamlit run deployment/streamlit_app.py
 ```
 
+## Logical Fallacy Detection (extension)
+
+A second module extending the moderation platform beyond toxicity: 13-way classification of logical fallacies (ad hominem, circular reasoning, false causality, etc.), fine-tuned on [Jin et al.'s LOGIC dataset](https://aclanthology.org/2022.findings-emnlp.532/) (2,449 examples from quiz/education sources, plus LogicClimate — 1,079 climate-news examples — as an out-of-domain challenge set).
+
+The central question this module investigates: **is fallacy detection a semantics problem or a structure problem?** A model could learn to associate certain topics/vocabulary with certain fallacy labels (a shortcut that wouldn't generalize), or it could learn to recognize the underlying argument *structure* independent of what the argument is actually about. Five experiments test this directly, each an independent angle on the same question:
+
+| # | Experiment | Finding |
+|---|---|---|
+| 1 | Baseline eval (DistilBERT, in-domain + OOD) | 57.7% accuracy / 49.5% F1-macro in-domain; collapses to 14.7%/12.2% on out-of-domain LogicClimate, with calibration also degrading sharply (ECE 0.058 → 0.264) |
+| 2 | Backbone comparison | BERT-base beats DistilBERT by 6.6 F1 points (56.1% vs 49.5%) — capacity matters, consistent with the paper's own finding |
+| 3 | Structure distillation | spaCy-based content-word masking (simplified stand-in for the paper's coreference+SBERT pipeline) — strips topic-specific nouns/entities, keeps connectives/quantifiers/negation intact |
+| 4 | Structure-aware vs. baseline (multi-seed + bootstrap CI) | Structure-aware **underperforms** baseline by ~3 F1 points, consistently across 3 seeds — opposite of the hypothesis. Bootstrap 95% CI on the delta is [-7.8%, +3.7%] (crosses zero at N=300, not statistically conclusive) |
+| 5 | Paraphrase-invariance robustness test | Structure-aware is **~6x more stable** under content-word paraphrasing (2.3% vs 13.7% prediction flip rate) — confirms the hypothesis on robustness even though accuracy went the other way |
+
+**The honest synthesis**: the simplified masking loses real accuracy-relevant signal (it strips every content word, not just repeated/coreferent spans the way the paper's fuller pipeline does), but it does succeed at the one thing it was actually built to test — forcing predictions to depend on argument structure rather than surface wording. Full methodology, the real bug that was caught and fixed along the way (`[MSK1]` wasn't a registered token and was silently shattering into meaningless subwords), and the complete numbers are in [`DEVELOPER_GUIDE.md`](DEVELOPER_GUIDE.md).
+
+```bash
+# Baseline
+python train_fallacy.py --epochs 5 --cpu
+
+# Backbone comparison
+python train_fallacy.py --model-name bert-base-uncased --cpu
+
+# Evaluation (confusion matrix, OOD transfer, calibration)
+python evaluate_fallacy.py
+
+# Structure distillation + the full multi-seed/unsupervised/robustness pipeline
+python apply_structure_distillation.py
+python run_phase4_experiments.py
+python analyze_phase4_results.py
+python run_phase4_5_unsupervised.py
+python run_phase5_paraphrase_invariance.py
+```
+
 ## Project structure
 
 ```
 main.py                      # Stage 1-2 entry point: classical baselines, full pipeline
 train_transformer.py         # DistilBERT entry point (local MPS or Kaggle CUDA)
+train_fallacy.py             # Fallacy classifier entry point (baseline or structure-aware)
+evaluate_fallacy.py          # Confusion matrix, OOD transfer, calibration for the fallacy model
+apply_structure_distillation.py  # Phase 3: spaCy content-word masking over all LOGIC splits
+run_phase4_experiments.py    # Multi-seed baseline vs structure-aware training batch
+analyze_phase4_results.py    # Bootstrap CI on the baseline/structure-aware F1 delta
+run_phase4_5_unsupervised.py # Clustering + topic-confound validation
+run_phase5_paraphrase_invariance.py  # Structure-preserving paraphrase robustness test
 configs/config.py            # paths, seeds, sample sizes, hyperparameters — single source of truth
 src/
   data/load.py                # load, clean, class-balanced sample (label-based, not positional), encode
@@ -107,6 +148,13 @@ src/
   models/transformer.py       # DistilBERT fine-tuning (HF Trainer)
   evaluation/metrics.py       # majority baseline, stratified CV, results table
   evaluation/explain.py       # LIME
+  fallacy/
+    data.py                    # LOGIC dataset loading, label encoding
+    train.py                   # DistilBERT/BERT fine-tuning for 13-way fallacy classification
+    evaluate.py                 # confusion matrix, per-class report, calibration (ECE)
+    structure.py                 # spaCy-based content-word masking (structure distillation)
+    paraphrase.py                 # WordNet/entity-pool paraphrase generator, structure-preserving
+    unsupervised.py                # embedding clustering + LDA topic modeling
 deployment/
   api.py                       # FastAPI, multi-model registry with graceful fallback
   streamlit_app.py             # UI, in-process or via API_URL
@@ -115,7 +163,7 @@ deployment/
 kaggle/                        # self-contained notebooks for GPU-bound training (DistilBERT, RNN)
 notebooks_archive/             # original exploratory notebooks, preserved as-is for provenance
 scripts/                        # one-off utilities: data combining, comparison table, LIME runner
-results/                        # real results tables, metrics, LIME HTML output
+results/                        # real results tables, metrics, LIME HTML output, fallacy eval artifacts
 ```
 
 ## Installation
@@ -161,10 +209,13 @@ RNN and DistilBERT training run on Kaggle via `kaggle/toxic_chat_rnn_finetune.ip
 - Live public deployment (HF Spaces / Render) — in progress.
 - Zero-shot LLM baseline as an additional comparison row (optional; see `DEVELOPER_GUIDE.md` for why it's scoped as optional, not required).
 - Serve the RNN in production once its `TextVectorization` vocabulary is re-exported from Kaggle (the saved model currently lacks it — documented in `DEVELOPER_GUIDE.md`).
-- Multi-task extension into related areas (ideology/stance detection, propaganda/fallacy detection) — scoped but deliberately deferred; see the original planning notes.
+- Span-level explainability for the fallacy classifier (Phase 6).
+- Integrate the fallacy module into the shared model registry and Streamlit UI (Phase 7).
+- Deploy the fallacy module alongside the existing toxicity models (Phase 8).
+- A faithful (not simplified) replication of the paper's coreference-based structure distillation and NLI-hypothesis-matching architecture — the current simplified version's accuracy gap versus baseline is likely explained by both of these being absent (see `DEVELOPER_GUIDE.md`).
 
 ## Docs
 
 - [`DEVELOPER_GUIDE.md`](DEVELOPER_GUIDE.md) — full architecture, every design decision and trade-off, data flow, what broke and why.
 - [`CODE_WALKTHROUGH.md`](CODE_WALKTHROUGH.md) — file-by-file: what each function does, why, and what it prevents.
-- [`INTERVIEW_GUIDE.md`](INTERVIEW_GUIDE.md) — 100+ project-specific interview questions with answers.
+- [`INTERVIEW_GUIDE.md`](INTERVIEW_GUIDE.md) — 140 project-specific interview questions with answers.

@@ -1,6 +1,6 @@
 # Interview Guide
 
-120 project-specific questions with answers, organized by topic. Written to be re-read before an interview, not memorized verbatim — the goal is to internalize the *reasoning*, since a good interviewer will follow up on any answer.
+140 project-specific questions with answers, organized by topic. Written to be re-read before an interview, not memorized verbatim — the goal is to internalize the *reasoning*, since a good interviewer will follow up on any answer.
 
 ---
 
@@ -380,4 +380,92 @@ The Tier-based roadmap this project used (Tier 0: fix what's broken regardless o
 
 ---
 
-*120 questions. Answers are meant as a grounded starting point, not a script — the strongest interview answers here will reference the actual numbers and code paths from `DEVELOPER_GUIDE.md` and `CODE_WALKTHROUGH.md` from memory, not recite this document.*
+## K. Logical fallacy detection extension
+
+**113. What does the fallacy module add, and why extend the project in this direction?**
+13-way classification of logical fallacies (ad hominem, circular reasoning, false causality, etc.) on Jin et al.'s LOGIC dataset. Chosen over other candidate extensions (political-stance detection, a "nuance score") because it's a genuinely harder ML problem — multi-class, small, imbalanced — with a well-defined published baseline to compare against, rather than an open-ended, hard-to-defend classification like "bias."
+
+**114. Why is this single-label, and does that match the paper's own framing?**
+Confirmed directly from the raw CSVs before writing any code: each example has exactly one `updated_label`. The paper's own text describes the task as "multi-label classification," which sounds like a contradiction — resolved by noting their architecture is NLI-style, matching each candidate label as an independent yes/no decision against the premise, which supports a multi-label-shaped evaluation even when the ground truth is single-label. Worth being able to explain this discrepancy rather than just repeating the paper's framing uncritically.
+
+**115. Why LOGIC over other fallacy/argument datasets (Argotario, MAFALDA)?**
+Smallest, cleanest, with an official train/dev/test split from the paper itself — the fastest path to a working, comparable baseline. MAFALDA (which aggregates multiple sources with span-level annotations) is a reasonable v2 direction, not attempted here — scoped out deliberately rather than attempted and abandoned.
+
+**116. Why macro-F1 and not accuracy or micro-F1 as the primary metric?**
+The 13 classes are meaningfully imbalanced (39 `equivocation` examples vs. 319 `faulty generalization`). Macro-F1 weights every class equally regardless of frequency, so the model's real (poor) performance on rare classes can't hide behind good performance on common ones — the same principle behind using F1 over accuracy in the toxicity module, applied to a harder, more imbalanced label space.
+
+**117. Walk me through the out-of-domain evaluation and what it showed.**
+The LOGIC-trained model evaluated directly on LogicClimate (climate-news claims, a different register and domain) without any fine-tuning on it: accuracy collapses from 57.7% to 14.7%, F1-macro from 49.5% to 12.2%. Matches the published paper's own finding of severe degradation under the same domain shift — their models drop from ~53-59% to ~23-27% F1. Confirms the OOD-collapse pattern isn't specific to this project's simplified setup.
+
+**118. What's calibration, and why did you check it separately from accuracy?**
+Whether a model's confidence matches its actual correctness rate — a well-calibrated model that's 80% confident is right about 80% of the time. Checked via Expected Calibration Error (binned confidence-vs-accuracy gap). The OOD result showed calibration degrading even more sharply than accuracy (ECE 0.058→0.264) — meaning the model isn't just wrong more often out-of-domain, it's wrong *while still reporting high confidence*, which is a more dangerous failure mode for a deployed system than "wrong but uncertain," since a confidently-wrong model can't be distinguished from a confidently-right one without checking calibration specifically.
+
+**119. What's the "structure vs. content" hypothesis this whole extension investigates?**
+Whether fallacy detection depends on an argument's logical structure (quantifiers, connectives, repeated-term patterns) or its topic (specific nouns/entities). If a model has genuinely learned fallacy structure, it should still classify correctly when the topic is stripped away or swapped for an unrelated one; if it's relying on topic/vocabulary shortcuts, stripping or swapping the topic should degrade it.
+
+**120. Why isn't "strip out nouns and adjectives" the same as "isolate logical structure"?**
+Because natural language isn't pre-formalized into logical form — extracting genuine argument structure from raw text is itself a hard, unsolved NLP problem, not a simple POS-tag filter. Naive content-word masking is an approximation, and a demonstrably lossy one here: it also strips single-occurrence words that carry real signal (e.g. sentiment-bearing adjectives relevant to *appeal to emotion*), not just "topic" in the narrow sense. The gap between "mask nouns" and "isolate structure" is exactly what Phase 4's negative result traces back to.
+
+**121. Describe the structure distillation approach and how it differs from the paper's.**
+spaCy NER + POS tagging identifies content words (entities, proper nouns, common nouns, adjectives, numbers); repeated mentions of the same word (matched by lemma) get the same `[MSKn]` token, distinct words get distinct IDs. The paper's version uses CoreNLP coreference resolution + Sentence-BERT paraphrase-span similarity to identify only *coreferent* spans for masking, leaving single-mention content words untouched. This project's simplified version masks every content word uniformly — a deliberate, documented trade-off (lighter pipeline, no CoreNLP/SBERT dependency) with a real accuracy cost, not an unnoticed limitation.
+
+**122. Tell me about a bug you found in this part of the project.**
+The first structure-aware training run showed it losing to baseline — before accepting that as a finding, checked the actual tokenization: `[MSK1]` wasn't a registered vocabulary token, so it was shattering into 5 meaningless WordPiece fragments (`'[', 'ms', '##k', '##1', ']'`) with no learned meaning, and different mask IDs became indistinguishable noise after subword splitting. The masking wasn't isolating structure, it was destroying information. Fixed via `tokenizer.add_tokens()` + `model.resize_token_embeddings()`, registering each placeholder as one real, learnable token — verified directly by re-tokenizing and confirming `[MSK1]` now tokenizes as a single unit.
+
+**123. How did you verify the mask-token fix actually worked, rather than assuming it did?**
+Re-ran the exact tokenization check before and after: `['[', 'ms', '##k', '##1', ']', ...]` before, `['[msk1]', 'is', 'a', ...]` after — a directly observable, unambiguous confirmation, not an inference from downstream metrics alone (which is important, since the downstream metrics *still* showed structure-aware losing after the fix — if verification had relied only on "did the numbers get better," that would have looked like the fix failed, when actually it fixed a real bug and simply didn't flip the underlying (separate, legitimate) negative result).
+
+**124. After fixing the tokenization bug, structure-aware still underperformed baseline. What did you do?**
+Didn't stop at "the hypothesis is wrong" or force a positive spin — investigated further with two more independent methods (unsupervised clustering, paraphrase-invariance robustness), both run without knowing in advance which way they'd point. That's the right response to an unexpected result: get more independent evidence before concluding anything, not more attempts to make the first number look better.
+
+**125. What is a paired bootstrap, and why did you use one here?**
+Resample the 300-example test set with replacement many times (1,000 here); for each resample, compute both models' metric and record the delta; the 95% CI is the 2.5th/97.5th percentile of that delta distribution. Used because a single point-estimate delta from 300 examples doesn't convey how much that number could move under a different random test sample — the CI on this project's delta ([-7.8%, +3.7%]) crosses zero, meaning the -3 point gap, while consistent in direction across seeds, isn't statistically airtight at this sample size.
+
+**126. If the confidence interval crosses zero, doesn't that mean the result doesn't mean anything?**
+No — it means the *magnitude* shouldn't be overclaimed as definitively established, not that the *direction* is meaningless. All 3 seeds and 76% of bootstrap resamples favor baseline; that consistency is real signal even though the interval can't rule out zero at 95% confidence. The honest reporting is "consistent direction, not yet statistically conclusive," which is a meaningfully different (and more defensible) claim than either "proven" or "meaningless."
+
+**127. Is a dataset this small (2,449 examples) even big enough to draw conclusions from?**
+Big enough for a legitimate signal, not big enough to trust a single run's point estimate — which is exactly why the project adds statistical rigor (multi-seed training, bootstrap CI) rather than either avoiding small-N problems or reporting numbers with false precision. Worth noting: the published paper this work is grounded in used the same dataset at the same scale and got through peer review at a real venue — small-N is the norm for this specific task (expert fallacy labeling is expensive), not a flaw unique to this project.
+
+**128. Explain the unsupervised clustering check and what it showed.**
+K-means (k=13) on mean-pooled DistilBERT embeddings — once for raw text, once for structure-distilled text — scored against true fallacy labels via normalized mutual information, without the clustering algorithm ever seeing the labels itself. Raw text scored slightly higher (NMI 0.172 vs. 0.144) — both weak in absolute terms, but the direction agrees with the supervised result: this project's masking loses more than it isolates.
+
+**129. Why check for a topic-fallacy confound, and what did you find?**
+If certain topics correlate strongly with certain fallacy types in a small dataset, a classifier could be learning a topic shortcut that wouldn't generalize, rather than real fallacy structure — worth knowing regardless of which way it points. Found a statistically significant association (chi-square, p<0.0001) — but inspecting the actual LDA topic word lists showed several topics capturing the dataset's quiz-question *phrasing format* (words like "fallacy," "example," "logical" clustering together), not genuine subject matter, since LOGIC is sourced from trivia/education sites. Reported as a dataset-specific artifact, not a generic claim about fallacious arguments.
+
+**130. Describe the paraphrase-invariance test and why you built a rule-based paraphraser instead of using an LLM.**
+Generates paraphrases that swap only content words (via WordNet synonyms / small entity-substitution pools) while leaving connectives, quantifiers, negation, and verbs untouched — reusing the exact same content/structure split as the masking approach, so the paraphrase can't accidentally change whether the fallacy is actually present. An unconstrained LLM paraphraser risks exactly that: if it "improves" the fallacious structure while paraphrasing, a prediction flip would reflect a genuinely different input, not model brittleness. Rule-based also means free and reproducible — a deliberate project-wide choice to keep this extension free of any external API dependency.
+
+**131. What bugs did you find building the paraphrase generator?**
+Two. First, pooling WordNet synonyms across all senses of a word picked up unrelated meanings (`good`→`ripe`, `bad`→`regretful`, `better`→`expert`) — fixed by restricting to the first, most-frequent sense only. Second, spaCy's NER doesn't always tag every mention of the same entity consistently within one document (e.g. "Hummers" caught as PERSON the first time, missed the second time in the same sentence), which broke the repeated-term structure that matters most for circular-reasoning cases — fixed with a second pass applying the same substitution to any exact text match, regardless of whether NER caught that specific occurrence.
+
+**132. What was the actual result of the paraphrase-invariance test?**
+Baseline's prediction flip rate under paraphrase: 13.7% (41/300). Structure-aware's: 2.3% (7/300) — roughly 6x more stable. This is the strongest, most interpretable finding across the whole investigation.
+
+**133. Isn't the structure-aware model's low flip rate a bit of a trivial result, given its input already strips the words being swapped?**
+Partly, yes, and worth saying so unprompted rather than waiting to be caught on it — the structure-aware model's near-invariance is partly definitional, since paraphrasing swaps content words that get masked away regardless of their specific identity. The genuinely informative number is the *baseline's* 13.7% — real, measured evidence that a plain fine-tuned model is meaningfully sensitive to wording changes that shouldn't matter for the underlying fallacy classification.
+
+**134. Give a concrete example from the paraphrase-invariance test.**
+An argument structured as a syllogism about a national group's stated preference — swapping the mentioned nationality (e.g. "French" → "Canadians") while keeping the exact logical form identical flips the baseline model's predicted fallacy type. Same reasoning pattern, different demographic mentioned, different answer — a reproducible demonstration that the baseline is keying on surface content, not argument structure, for at least some fraction of its predictions.
+
+**135. Overall, across Phases 4, 4.5, and 5 — did the structure-vs-content hypothesis hold up or not?**
+Both, in different ways, and that nuance is the actual finding: the hypothesis didn't hold on accuracy (structure-aware underperforms, Phases 4 and 4.5 agree) but did hold on robustness (structure-aware is far more paraphrase-stable, Phase 5). The honest synthesis is that this project's simplified masking trades accuracy for robustness — it loses real signal by masking too aggressively, but it does succeed at the one thing it was actually designed to test.
+
+**136. If the "flagship" result came out negative on accuracy, why present it as a positive part of the project rather than a failure?**
+Because the alternative — a suspiciously clean, uncomplicated positive replication of a published result — would be a weaker, less examined story under real questioning. This result required catching and fixing a real bug, running a proper statistical test instead of trusting a point estimate, and gathering two more independent lines of evidence before drawing any conclusion. That process is the actual transferable skill; the specific sign of the delta is much less important than whether the investigation of it was rigorous.
+
+**137. What would a more faithful replication of the paper's method need, beyond what you built?**
+Two things this project's version deliberately doesn't include: real coreference resolution (CoreNLP or similar) instead of lemma-matching, so single-mention content words stay untouched and only genuinely coreferent spans get masked; and the paper's NLI-style architecture — matching a structure-aware premise against a structure-aware *hypothesis* (a logical-form template per fallacy class) — rather than feeding masked text into a standard classification head. Both are plausible, specifically-named contributors to the accuracy gap, not vague future-work hand-waving.
+
+**138. How would you extend this module next?**
+In priority order: span-level explainability (which tokens/structure drove a given prediction); integrating it into the shared model registry and Streamlit UI alongside toxicity; live deployment; and — if pursuing the accuracy question further rather than the robustness one — the fuller replication from Q137.
+
+**139. What's the biggest limitation of the fallacy module as it stands?**
+Same category of limitation as the toxicity module's label-semantics ceiling (Q52/Q101), different specifics: the dataset is small enough that statistical rigor is required to trust any specific number, the OOD collapse is severe, and the flagship experiment's negative accuracy result — while well-diagnosed — means the module doesn't yet demonstrate an actual accuracy improvement from structure-awareness, only a robustness one.
+
+**140. Tell me about a time you had to report a result you didn't expect or want.**
+The structure-aware model losing to baseline on accuracy, after already fixing one real bug that could have explained it away — and it didn't. The response wasn't to keep hunting for a second bug to make the number flip, it was to run two more independent, pre-committed validation methods (clustering, paraphrase robustness) and report the full, nuanced picture, including the parts that didn't confirm the original hypothesis.
+
+---
+
+*140 questions. Answers are meant as a grounded starting point, not a script — the strongest interview answers here will reference the actual numbers and code paths from `DEVELOPER_GUIDE.md` and `CODE_WALKTHROUGH.md` from memory, not recite this document.*
