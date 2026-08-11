@@ -22,7 +22,7 @@ from src.fallacy.data import FALLACY_LABELS, ID2LABEL, LABEL2ID
 
 DEFAULT_MODEL_NAME = "distilbert-base-uncased"
 DEFAULT_MAX_LENGTH = 128
-MAX_MASK_TOKEN_ID = 61  # highest [MSKn] id used across the structure-distilled splits
+MAX_MASK_TOKEN_ID = 61
 
 
 def build_tokenized_datasets(train_df, eval_df, tokenizer, max_length: int = DEFAULT_MAX_LENGTH):
@@ -73,11 +73,6 @@ def train(
     )
 
     if add_mask_tokens:
-        # Without this, "[MSK1]" isn't a real token to a pretrained tokenizer --
-        # it shatters into WordPiece fragments ('[', 'ms', '##k', '##1', ']')
-        # with no learned meaning, and MSK1 vs MSK2 become indistinguishable
-        # after subword splitting. Registering them as real vocabulary entries
-        # gives each placeholder one token with a learnable embedding.
         mask_tokens = [f"[MSK{i}]" for i in range(1, MAX_MASK_TOKEN_ID + 1)]
         num_added = tokenizer.add_tokens(mask_tokens)
         model.resize_token_embeddings(len(tokenizer))

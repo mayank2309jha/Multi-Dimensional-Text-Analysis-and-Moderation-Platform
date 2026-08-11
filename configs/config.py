@@ -10,8 +10,8 @@ RAW_DATA_PATH = DATA_DIR / "combined_data.csv"
 
 TEXT_COLUMN = "body"
 LABEL_COLUMN = "label"
-POSITIVE_LABELS = ("deleted", "hidden")  # mapped to 1 (flagged/toxic)
-NEGATIVE_LABEL = "nonflagged"            # mapped to 0
+POSITIVE_LABELS = ("deleted", "hidden")
+NEGATIVE_LABEL = "nonflagged"
 
 SAMPLES_PER_CLASS = 100_000
 TEST_SIZE = 0.2

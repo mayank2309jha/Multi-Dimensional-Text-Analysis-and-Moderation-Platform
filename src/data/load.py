@@ -49,11 +49,6 @@ def balanced_sample(
         ignore_index=True,
     )
 
-    # Shuffle after concatenating. The RNN notebooks fed class-ordered blocks
-    # (flagged block, then nonflagged block) straight into Keras'
-    # `validation_split=0.2`, which slices an unshuffled tail of the array — so the
-    # validation set ended up skewed toward one class. That's the likely root cause
-    # of validation accuracy exceeding training accuracy in those notebooks.
     return sampled.sample(frac=1, random_state=random_state).reset_index(drop=True)
 
 

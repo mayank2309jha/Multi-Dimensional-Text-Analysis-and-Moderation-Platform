@@ -27,8 +27,6 @@ def run_cmd(args, label):
 def main():
     Path("results/runs").mkdir(parents=True, exist_ok=True)
 
-    # Baseline (raw text). seed=42 already trained as models/fallacy_distilbert
-    # -- reuse it instead of retraining. Only seeds 1, 2 are new.
     for seed in SEEDS:
         if seed == 42:
             print("\nSkipping baseline seed=42 (reusing existing models/fallacy_distilbert)")
@@ -44,9 +42,6 @@ def main():
             f"baseline (raw text), seed={seed}",
         )
 
-    # Structure-aware (Phase 3 masked text), all 3 seeds are new runs.
-    # --add-mask-tokens registers [MSKn] as real vocabulary instead of letting
-    # it shatter into meaningless WordPiece fragments (see train.py).
     for seed in SEEDS:
         run_cmd(
             [

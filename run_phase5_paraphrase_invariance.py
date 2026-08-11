@@ -43,14 +43,12 @@ def run():
     para_df = test_df.copy()
     para_df["text"] = paraphrases
 
-    # --- Baseline: raw text vs. paraphrased raw text ---
     baseline_model, baseline_tok = load_model(config.PROJECT_ROOT / "models" / "fallacy_distilbert")
     baseline_preds_orig, _ = predict(baseline_model, baseline_tok, test_df["text"].tolist())
     baseline_preds_para, _ = predict(baseline_model, baseline_tok, para_df["text"].tolist())
     baseline_flips = (baseline_preds_orig != baseline_preds_para)
     baseline_flip_rate = float(baseline_flips.mean())
 
-    # --- Structure-aware: masked text vs. masked(paraphrased text) ---
     structaware_test_df = pd.read_csv(config.DATA_DIR / "fallacy" / "test_structaware.csv")
     para_structaware_df = distill_dataframe(para_df, nlp=nlp)
 
@@ -63,7 +61,6 @@ def run():
     print(f"\nBaseline (raw text) flip rate:         {baseline_flip_rate:.4f}  ({baseline_flips.sum()}/{len(test_df)})")
     print(f"Structure-aware (masked text) flip rate: {structaware_flip_rate:.4f}  ({structaware_flips.sum()}/{len(test_df)})")
 
-    # Save qualitative examples where baseline flipped but structure-aware didn't (the interesting cases).
     examples = []
     for i in range(len(test_df)):
         if baseline_flips[i]:

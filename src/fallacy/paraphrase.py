@@ -59,7 +59,7 @@ def paraphrase_structure_preserving(text: str, nlp=None, seed=None) -> str:
     rng = random.Random(seed)
     doc = nlp(text)
 
-    replacements = {}  # key (lowercased original) -> replacement, so repeats stay consistent
+    replacements = {}
     masked_token_idx = set()
     spans = []
 
@@ -71,11 +71,6 @@ def paraphrase_structure_preserving(text: str, nlp=None, seed=None) -> str:
     for tok in doc:
         if tok.i in masked_token_idx:
             continue
-        # Singular common nouns (NN) and base/comparative/superlative
-        # adjectives only -- plural nouns (NNS) and unmasked proper nouns are
-        # skipped rather than replaced, since WordNet gives the singular
-        # lemma and crude pluralization ("buffoon" for "clowns") breaks
-        # grammatical agreement.
         if tok.pos_ == "NOUN" and tok.tag_ == "NN" and not tok.is_stop:
             spans.append((tok.idx, tok.idx + len(tok.text), tok.text, "NOUN"))
         elif tok.pos_ == "ADJ" and not tok.is_stop:
@@ -94,11 +89,6 @@ def paraphrase_structure_preserving(text: str, nlp=None, seed=None) -> str:
 
     covered_char_ranges = [(s, e) for s, e, _, _ in spans]
 
-    # Second pass: spaCy's NER doesn't always tag every repeated mention of
-    # the same entity consistently within one doc (e.g. "Hummers" caught as
-    # PERSON once but missed the second time). Re-scan every token and apply
-    # the same replacement to any exact text match, so repeated mentions --
-    # which matter most for circular-reasoning cases -- stay paired.
     final_spans = [(s, e, replacements[span_text.lower()]) for s, e, span_text, _ in spans]
     for tok in doc:
         if any(s <= tok.idx < e for s, e in covered_char_ranges):

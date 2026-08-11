@@ -82,7 +82,6 @@ def main():
     print(f"Structure-aware (masked):   {np.mean(structaware_f1s):.4f} +/- {np.std(structaware_f1s):.4f}  (seeds: {structaware_f1s})")
     print(f"Mean delta: {np.mean(structaware_f1s) - np.mean(baseline_f1s):+.4f}")
 
-    # Paired bootstrap on the seed=42 pair, evaluated on the same 300 test items.
     from src.fallacy.data import load_test
 
     test_df = load_test()

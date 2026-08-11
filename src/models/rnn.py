@@ -50,7 +50,7 @@ def build_model(vocab_size: int, max_sequence_length: int, embedding_dim: int = 
             Dropout(0.1),
             SimpleRNN(64, return_sequences=True),
             Dropout(0.1),
-            SimpleRNN(64),  # last recurrent layer: pooled output, not per-token
+            SimpleRNN(64),
             Dropout(0.1),
             Dense(1, activation="sigmoid"),
         ]
@@ -70,7 +70,6 @@ def train(df, text_col: str = config.TEXT_COLUMN, label_col: str = config.LABEL_
     max_len = sequences.shape[1]
     model = build_model(len(tokenizer.word_index) + 1, max_len)
 
-    # df must already be balanced_sample()'d (shuffled) before this point.
     history = model.fit(sequences, df[label_col], epochs=epochs, validation_split=0.2, shuffle=True)
 
     return model, tokenizer, history.history

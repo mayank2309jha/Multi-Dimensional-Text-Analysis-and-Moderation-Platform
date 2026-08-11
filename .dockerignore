@@ -4,18 +4,12 @@ __pycache__/
 .ipynb_checkpoints/
 .DS_Store
 
-# Raw data and training-only artifacts -- not needed to serve predictions
 data/
 results/
 notebooks_archive/
 kaggle/
 hf_space_staging/
 
-# Model variants not actually used by deployment/model_io.py -- only
-# model_bundle.joblib, distilbert/, rnn/, fallacy_distilbert/, and
-# fallacy_structaware_seed42/ are ever loaded at serving time. The rest are
-# experimental artifacts from the multi-seed/backbone-comparison work
-# (DEVELOPER_GUIDE.md §22, §24) with no deployment path.
 models/fallacy_baseline_seed1/
 models/fallacy_baseline_seed2/
 models/fallacy_structaware_seed1/

@@ -39,10 +39,8 @@ def distill_structure(text: str, nlp=None) -> str:
     nlp = nlp or get_nlp()
     doc = nlp(text)
 
-    # Collect maskable spans: named entities first (multi-token), then
-    # remaining content-POS tokens not already covered by an entity.
     masked_token_idx = set()
-    spans = []  # (start_char, end_char, key)
+    spans = []
 
     for ent in doc.ents:
         spans.append((ent.start_char, ent.end_char, _span_key(ent.text)))
@@ -65,12 +63,11 @@ def distill_structure(text: str, nlp=None) -> str:
             key_to_mask[key] = f"[MSK{next_id}]"
             next_id += 1
 
-    # Rebuild text left to right, replacing each span with its mask token.
     out = []
     cursor = 0
     for start, end, key in spans:
         if start < cursor:
-            continue  # overlapping span (shouldn't happen given entity-first ordering), skip
+            continue
         out.append(text[cursor:start])
         out.append(key_to_mask[key])
         cursor = end
