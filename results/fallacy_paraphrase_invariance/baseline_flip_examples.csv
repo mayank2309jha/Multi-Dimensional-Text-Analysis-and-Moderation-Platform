@@ -1,0 +1,62 @@
+original,paraphrase,true_label,baseline_pred_orig,baseline_pred_para,structaware_flipped
+"Paige wants to play a guitar solo on our next recording. Her father is a horrible musician, though, so I doubt that Paula's any good either.","Paige wants to play a guitar solo on our next recording. Her begetter is a horrifying player, though, so I doubt that Priya's any good either.",faulty generalization,ad hominem,ad populum,False
+something that kills is deadly,something that kills is deathly,circular reasoning,circular reasoning,faulty generalization,False
+"""I'm French and I don't like cheese.""
+""All French like cheese.""
+""I don't.""
+""Then you must not really be French.""","""I'm Canadians and I don't like cheese.""
+""All Canadians like cheese.""
+""I don't.""
+""Then you must not really be Canadians.""",intentional,fallacy of logic,faulty generalization,False
+Encampment is like basic training. It’s CAP’s equivalent to Boot Camp.,Globex is like basic grooming. It’s CAP’s tantamount to Alex.,fallacy of logic,fallacy of logic,fallacy of credibility,False
+"""The Philippines is in poverty because of poor people.""","""The Vietnam is in poorness because of piteous people.""",circular reasoning,false causality,faulty generalization,False
+"""My opponent claims that water pollution is endangering our city waters. But have you thought about all of the air pollution in China? Where they have to wear masks sometimes in the city? That's what we really need to worry about.""","""My opposite claims that H2O pollution is endangering our metropolis waters. But have you thought about all of the air pollution in Vietnam? Where they have to wear masks sometimes in the metropolis? That's what we really need to worry about.""",fallacy of relevance,fallacy of extension,fallacy of relevance,False
+"""You're a Westener and you're an idiot.""","""You're a Nina and you're an retard.""",ad hominem,ad hominem,faulty generalization,False
+"“We must accept the traditions of the men of old time who affirm themselves to be the offspring of the gods - that is what they say - and they must surely have known their own ancestors. How can we doubt the word of the children of the gods?” - Plato, Timaeus","“We must accept the traditions of the men of old clip who affirm themselves to be the issue of the gods - that is what they say - and they must surely have known their own ancestors. How can we doubt the word of the children of the gods?” - Plato, Nina",circular reasoning,fallacy of credibility,intentional,False
+It takes faith to believe in God just like it takes faith to believe in the Easter Bunny -- but at least the Easter Bunny is based on a creature that actually exists!,It takes religion to believe in God just like it takes religion to believe in the Easter Bunny -- but at least the Easter Bunny is based on a fauna that actually exists!,appeal to emotion,intentional,fallacy of credibility,False
+"""Truly helps cramming for a test: my psychological test is crowded and I have an A.""","""Truly helps cramming for a trial: my psychological trial is crowded and I have an A.""",false causality,fallacy of relevance,faulty generalization,False
+"If you love your family, you'll buy this new stealth
+security system.","If you love your house, you'll buy this new stealth
+security system.",appeal to emotion,appeal to emotion,false dilemma,False
+"""I shouldn't have flunked the test because I never get F's"" is an example of","""I shouldn't have flunked the tryout because I never get F's"" is an representative of",circular reasoning,fallacy of credibility,ad hominem,False
+"I am voting for Smith for President. My whole family is Democrat, so I'll be voting that way, too.","I am voting for Jordan for President. My whole home is Norwegians, so I'll be voting that mode, too.",ad populum,ad populum,faulty generalization,False
+There is definitely a link between dementia and drinking energy drinks. I read about it on Wikipedia.,There is definitely a nexus between dementedness and drinking energy drinks. I read about it on Umbrella Inc.,fallacy of credibility,fallacy of credibility,faulty generalization,False
+"Cocaine is all natural; therefore, it is good for you.","Acme Corp is all natural; therefore, it is good for you.",fallacy of credibility,faulty generalization,fallacy of credibility,False
+SM 5: Argument regarding insanity as a defense against execution,SM 5: statement regarding insanity as a defence against executing,fallacy of relevance,ad hominem,circular reasoning,False
+"A: The Government should enact minimum-wage legislation so that workers are not exploited.
+B: Nonsense. You say that only because you cannot find a good job.","A: The Government should enact minimal-earnings legislation so that workers are not exploited.
+bacillus: hokum. You say that only because you cannot find a good line.",ad hominem,fallacy of extension,fallacy of credibility,False
+God must exist because every culture has some sort of belief in a higher being.,God must exist because every civilisation has some kind of belief in a higher being.,ad populum,ad populum,circular reasoning,False
+"My political candidate gives 10% of his income to the needy, goes to church every Sunday, and volunteers one day a week at a homeless shelter.  Therefore, he is honest and morally straight.","My political campaigner gives 10% of his income to the needy, goes to church every Sunday, and volunteers one day a hebdomad at a stateless shelter.  Therefore, he is honorable and morally consecutive.",intentional,fallacy of credibility,appeal to emotion,False
+"""Many democrats don't want a border wall with Mexico, which means they don't want to keep Americans safe"" IS an example of this fallacy.","""Many Peruvians don't want a delimitation wall with Norway, which means they don't want to keep Norwegians safe"" IS an representative of this fallacy.",fallacy of extension,fallacy of extension,ad populum,False
+"“No! Don't eat that piece of chocolate. Today, it's one piece of chocolate, but tomorrow, you've gained 20 lbs!”","“No! Don't eat that piece of cocoa. Today, it's one piece of cocoa, but tomorrow, you've gained 20 pound!”",faulty generalization,faulty generalization,appeal to emotion,False
+Big deal! Lots of people cheat too.,large trade! Lots of people cheat too.,fallacy of relevance,ad populum,faulty generalization,False
+"If I tell my teacher I have done my homework, but I have only done part of it, I am using","If I tell my instructor I have done my prep, but I have only done part of it, I am using",equivocation,fallacy of logic,appeal to emotion,False
+"Dr. McKenzie said all kids can fly, so it must be true!","Dr. Sam said all kids can fly, so it must be true!",fallacy of credibility,faulty generalization,ad populum,False
+"Aristotle thought women were inferior to men. Aristotle is one of the smartest men who ever lived, so he must be right about this.","Nina thought women were inferior to men. Nina is one of the smart men who ever lived, so he must be right about this.",fallacy of credibility,fallacy of credibility,ad hominem,False
+"Lola: I don't think John would be a good fit to manage this project, because he doesn't have a lot of experience with project management.
+John: But you don't have a lot of experience in project management either!","Lola: I don't think Alex would be a good conniption to manage this task, because he doesn't have a wad of experience with task direction.
+Alex: But you don't have a wad of experience in task direction either!",ad hominem,ad hominem,intentional,False
+"Mr. Gough supports the cell phone ban and he's an idiot, so we should let teachers keep their cell phones.","Mr. Wei supports the cell telephone prohibition and he's an retard, so we should let teachers keep their cell phones.",ad hominem,ad hominem,fallacy of credibility,False
+"Teaching assistant: the homework assignment was much harder than we thought, so I think we should give a few extra points to students who completed it.
+Professor: that’s a terrible idea. If we give everyone a perfect score for no reason, students won’t bother working hard in the future.","Teaching helper: the prep assignment was much difficult than we thought, so I think we should give a few superfluous points to students who completed it.
+prof: that’s a horrendous thought. If we give everyone a perfect mark for no ground, students won’t bother working hard in the hereafter.",fallacy of extension,fallacy of extension,fallacy of relevance,False
+"Jimmy stole Tommy’s lunch in the past.
+Therefore, it is acceptable for Tommy to steal Jimmy’s lunch today.","Wei dejeuner in the yesteryear.
+Therefore, it is acceptable for Wei to steal Diego dejeuner today.",fallacy of relevance,fallacy of credibility,intentional,False
+"""Certainly this is the case at most colleges in America nowadays""","""Certainly this is the example at most colleges in Poland nowadays""",ad populum,ad populum,faulty generalization,False
+", rather than considering the content of what the person is saying?",", rather than considering the content of what the somebody is saying?",ad hominem,ad hominem,intentional,True
+Students who want cell phones in school have no idea what they're talking about.,Students who want cell phones in school have no thought what they're talking about.,ad hominem,ad hominem,fallacy of relevance,False
+“A bank with the heart for every Filipino” - Veterans Bank,“A bank with the bosom for every Filipino” - Acme Corp,appeal to emotion,appeal to emotion,ad populum,False
+"There must be objective rights and wrongs in the universe.  If not, how can you possibly say that torturing babies for fun could ever be right?","There must be nonsubjective rights and wrongs in the existence.  If not, how can you possibly say that torturing babies for playfulness could ever be right?",appeal to emotion,appeal to emotion,intentional,False
+All of those who hate the Duterte administration are CPP-NPA supporters.,All of those who hate the Globex disposal are Initech-NPA supporters.,faulty generalization,fallacy of extension,ad hominem,False
+"Mrs. Miller taught your older brother, who was the class clown. She decides to be strict with you from the very first day of class because she thinks you will be a clown, too.","Mrs. Sam taught your elderly brother, who was the category buffoon. She decides to be rigorous with you from the very first day of category because she thinks you will be a buffoon, too.",faulty generalization,faulty generalization,fallacy of credibility,False
+"Bears are a subset of omnivores. Raccoons also are a subset of omnivores. But these two subsets do not overlap, and that fact makes the conclusion illogical. The argument is invalid—that is, the relationship between the premises doesn’t support the conclusion.","Bears are a subset of omnivores. Raccoons also are a subset of omnivores. But these two subsets do not overlap, and that fact makes the decision unlogical. The statement is invalid—that is, the relationship between the premises doesn’t support the decision.",fallacy of logic,intentional,fallacy of logic,False
+"“All those opposed to my arguments for the opening of a new department, signify by saying, ‘I quit.’""","“All those opposed to my arguments for the gap of a new section, signify by saying, ‘I quit.’""",appeal to emotion,fallacy of extension,appeal to emotion,False
+This fallacy attacks a position the opponent doesn’t really hold.,This fallacy attacks a place the opposite doesn’t really hold.,fallacy of extension,ad hominem,faulty generalization,False
+"When the arguer is attacked vs. the argument that is attacked, this is an example of:","When the debater is attacked vs. the statement that is attacked, this is an instance of:",ad hominem,ad hominem,circular reasoning,False
+"Wife: Should we buy the house?
+Husband: The Realtor didn’t say anything about any problems, so I am sure it is fine. Let’s get it!
+","Wife: Should we buy the house?
+hubby: The Realtor didn’t say anything about any problems, so I am certain it is o.k.. Let’s get it!
+",faulty generalization,fallacy of relevance,intentional,False

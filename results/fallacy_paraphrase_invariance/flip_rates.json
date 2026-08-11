@@ -1,0 +1,8 @@
+{
+  "baseline_flip_rate": 0.13666666666666666,
+  "baseline_n_flipped": 41,
+  "structaware_flip_rate": 0.023333333333333334,
+  "structaware_n_flipped": 7,
+  "n_test_examples": 300,
+  "note": "structaware flip rate is expected to be near-zero largely by construction, since its input already abstracts away content words -- baseline's flip rate is the primary empirical signal"
+}
