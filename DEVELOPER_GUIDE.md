@@ -540,6 +540,25 @@ Three independent methods (supervised classification, unsupervised clustering, p
 
 ---
 
-## 27. Interview questions
+## 27. Explainability — LIME on baseline vs. structure-aware (Phase 6)
+
+`src/fallacy/explain.py` extends `src/evaluation/explain.py`'s LIME pattern from the binary toxicity model to the 13-class fallacy models — same `build_predict_fn`/`explain` shape, adapted for multi-class (`top_labels=1`: explain only the model's actual top prediction per instance, not all 13 classes, which would be both slow and mostly noise for classes the model didn't predict) and for a transformer's `predict_proba` contract instead of a classical model's.
+
+The point of running this on **both** the baseline and structure-aware models on the *same* underlying examples: Phases 4 and 5 already showed numerically that structure-aware relies less on surface wording. LIME makes that visible token-by-token rather than as an aggregate statistic.
+
+### Result, on 5 real test examples
+
+| Model | Top-attributed tokens that are structural (mask placeholders / connectives) |
+|---|---|
+| Baseline (raw text) | 1/49 (2%) |
+| Structure-aware (masked text) | 22/49 (45%) |
+
+Baseline's top tokens are overwhelmingly real content words — *dumb*, *hoax*, *summer*, *chocolate*, *Senator*, *defenseless*. Structure-aware's top tokens are dominated by mask placeholders (`MSK1`-`MSK8`) and connectives (*because*, *is*, *of*, *in*). This is the same finding Phases 4/5 established numerically, now visible per-token — a genuinely useful complement, not a redundant restatement, since a reader can see *which specific words* each model is keying on rather than trusting an aggregate NMI/flip-rate number alone.
+
+One concrete example worth keeping in mind for the accuracy side of the story too, not just robustness: on *"The Philippines is in poverty because of poor people"* (true label: circular reasoning), baseline mispredicted it as *false causality*; structure-aware got the true label right. The aggregate accuracy still favors baseline, but individual examples like this are a useful reminder that "loses on average" doesn't mean "loses everywhere" — worth having a concrete counter-example on hand rather than only citing the aggregate numbers.
+
+---
+
+## 28. Interview questions
 
 Kept out of this document on purpose to avoid two sources of truth — the full, dedicated set is in [`INTERVIEW_GUIDE.md`](INTERVIEW_GUIDE.md).

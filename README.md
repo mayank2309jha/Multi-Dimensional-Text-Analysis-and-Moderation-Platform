@@ -108,6 +108,8 @@ The central question this module investigates: **is fallacy detection a semantic
 
 **The honest synthesis**: the simplified masking loses real accuracy-relevant signal (it strips every content word, not just repeated/coreferent spans the way the paper's fuller pipeline does), but it does succeed at the one thing it was actually built to test — forcing predictions to depend on argument structure rather than surface wording. Full methodology, the real bug that was caught and fixed along the way (`[MSK1]` wasn't a registered token and was silently shattering into meaningless subwords), and the complete numbers are in [`DEVELOPER_GUIDE.md`](DEVELOPER_GUIDE.md).
 
+A sixth experiment makes this visible, not just numeric: LIME explanations on 5 real test examples show baseline's top-attributed tokens are actual content words (*dumb*, *hoax*, *summer*, *chocolate*) 98% of the time, while structure-aware's top-attributed tokens are mask placeholders and connectives (*because*, *is*, *of*) 45% of the time — the same finding Phases 4/5 measured numerically, now visible token-by-token.
+
 ```bash
 # Baseline
 python train_fallacy.py --epochs 5 --cpu
@@ -124,6 +126,7 @@ python run_phase4_experiments.py
 python analyze_phase4_results.py
 python run_phase4_5_unsupervised.py
 python run_phase5_paraphrase_invariance.py
+python run_fallacy_lime_examples.py
 ```
 
 ## Project structure
@@ -209,7 +212,6 @@ RNN and DistilBERT training run on Kaggle via `kaggle/toxic_chat_rnn_finetune.ip
 - Live public deployment (HF Spaces / Render) — in progress.
 - Zero-shot LLM baseline as an additional comparison row (optional; see `DEVELOPER_GUIDE.md` for why it's scoped as optional, not required).
 - Serve the RNN in production once its `TextVectorization` vocabulary is re-exported from Kaggle (the saved model currently lacks it — documented in `DEVELOPER_GUIDE.md`).
-- Span-level explainability for the fallacy classifier (Phase 6).
 - Integrate the fallacy module into the shared model registry and Streamlit UI (Phase 7).
 - Deploy the fallacy module alongside the existing toxicity models (Phase 8).
 - A faithful (not simplified) replication of the paper's coreference-based structure distillation and NLI-hypothesis-matching architecture — the current simplified version's accuracy gap versus baseline is likely explained by both of these being absent (see `DEVELOPER_GUIDE.md`).
@@ -218,4 +220,4 @@ RNN and DistilBERT training run on Kaggle via `kaggle/toxic_chat_rnn_finetune.ip
 
 - [`DEVELOPER_GUIDE.md`](DEVELOPER_GUIDE.md) — full architecture, every design decision and trade-off, data flow, what broke and why.
 - [`CODE_WALKTHROUGH.md`](CODE_WALKTHROUGH.md) — file-by-file: what each function does, why, and what it prevents.
-- [`INTERVIEW_GUIDE.md`](INTERVIEW_GUIDE.md) — 140 project-specific interview questions with answers.
+- [`INTERVIEW_GUIDE.md`](INTERVIEW_GUIDE.md) — 143 project-specific interview questions with answers.

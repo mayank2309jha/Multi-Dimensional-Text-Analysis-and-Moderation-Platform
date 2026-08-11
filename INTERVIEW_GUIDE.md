@@ -1,6 +1,6 @@
 # Interview Guide
 
-140 project-specific questions with answers, organized by topic. Written to be re-read before an interview, not memorized verbatim — the goal is to internalize the *reasoning*, since a good interviewer will follow up on any answer.
+143 project-specific questions with answers, organized by topic. Written to be re-read before an interview, not memorized verbatim — the goal is to internalize the *reasoning*, since a good interviewer will follow up on any answer.
 
 ---
 
@@ -466,6 +466,15 @@ Same category of limitation as the toxicity module's label-semantics ceiling (Q5
 **140. Tell me about a time you had to report a result you didn't expect or want.**
 The structure-aware model losing to baseline on accuracy, after already fixing one real bug that could have explained it away — and it didn't. The response wasn't to keep hunting for a second bug to make the number flip, it was to run two more independent, pre-committed validation methods (clustering, paraphrase robustness) and report the full, nuanced picture, including the parts that didn't confirm the original hypothesis.
 
+**141. How does LIME on the fallacy models differ from LIME on the toxicity model?**
+Mechanically the same closure-based `predict_proba` pattern (`src/evaluation/explain.py`), extended for a 13-class transformer instead of a binary classical model: `top_labels=1` to explain only the model's actual top-predicted class per instance, since explaining all 13 classes would be slow and mostly noise for classes the model didn't predict.
+
+**142. What did LIME show when you compared baseline and structure-aware on the same examples?**
+A concrete, per-token version of what Phases 4 and 5 already showed numerically: baseline's top-attributed tokens are real content words (*dumb*, *hoax*, *summer*, *chocolate*) in 48/49 cases across 5 examples; structure-aware's are mask placeholders and connectives (*because*, *is*, *of*) in 22/49. Same finding, now visible token-by-token instead of only as an aggregate statistic — a genuinely useful complement, not a redundant restatement.
+
+**143. Did you find any individual example where structure-aware actually won?**
+Yes, worth having on hand rather than only citing the aggregate: "The Philippines is in poverty because of poor people" (true label: circular reasoning) — baseline mispredicted it as false causality, structure-aware got the true label right. The aggregate accuracy still favors baseline overall, but this is a concrete reminder that "loses on average" isn't "loses everywhere," and a good example to walk through if asked to defend the structure-aware approach's value despite the net-negative accuracy result.
+
 ---
 
-*140 questions. Answers are meant as a grounded starting point, not a script — the strongest interview answers here will reference the actual numbers and code paths from `DEVELOPER_GUIDE.md` and `CODE_WALKTHROUGH.md` from memory, not recite this document.*
+*143 questions. Answers are meant as a grounded starting point, not a script — the strongest interview answers here will reference the actual numbers and code paths from `DEVELOPER_GUIDE.md` and `CODE_WALKTHROUGH.md` from memory, not recite this document.*

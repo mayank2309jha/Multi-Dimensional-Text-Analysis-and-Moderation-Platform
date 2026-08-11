@@ -509,4 +509,28 @@ Saves qualitative flip examples (`baseline_flip_examples.csv`) alongside the agg
 
 ---
 
+## `src/fallacy/explain.py`
+
+**Purpose**: LIME explainability for the fallacy models — `src/evaluation/explain.py`'s exact pattern, adapted for a 13-class transformer instead of a binary classical model.
+
+- **`build_predict_fn(model, tokenizer)`** — same contract as the toxicity version: a closure LIME can call with a list of perturbed raw strings, returning class probabilities. Reuses `src/fallacy/evaluate.py`'s `predict()` directly rather than reimplementing batched inference a second time.
+- **`explain(text, model, tokenizer, ..., top_labels=1, num_samples=500)`** — `top_labels=1` explains only the model's actual top prediction for each instance (LIME's standard multi-class usage — explaining all 13 classes per example would be slow and mostly uninformative for classes the model didn't predict). `num_samples=500`, down from LIME's default 5000 — a deliberate trade-off, since this is a qualitative complement to Phase 4/5's statistically rigorous numbers, not itself a load-bearing quantitative result, so trading perturbation density for CPU speed is acceptable here in a way it wouldn't be for, say, the bootstrap CI in `analyze_phase4_results.py`.
+
+**Bugs this file prevents**: none new — inherits the same "explain the exact function that's actually deployed" discipline as `src/evaluation/explain.py` (§9, `DEVELOPER_GUIDE.md`).
+
+**Interview questions**: Section K, `INTERVIEW_GUIDE.md`.
+
+---
+
+## `run_fallacy_lime_examples.py`
+
+**Purpose**: Phase 6 driver — runs LIME on the same 5 real test examples through both the baseline and structure-aware models, printing and saving both explanations side by side.
+
+- **`is_mask_or_structural(token)`** — a lightweight heuristic (regex match for `[MSKn]` variants, plus a small fixed set of connective/quantifier words) used only for a summary tally, not for any modeling decision — classifies each LIME-attributed token as "structural" or "content" so the script can report an aggregate hit-rate comparison (baseline 1/49, structure-aware 22/49) alongside the full per-example printout.
+- Runs the structure-aware model on `distill_structure(text)` of the *same* underlying example the baseline explains on raw text — so the two explanations are genuinely comparable (same argument, same true label), not explanations of two unrelated inputs.
+
+**Interview questions**: Section K, `INTERVIEW_GUIDE.md`.
+
+---
+
 *Every file above maps to real, current code — cross-reference against the actual source before an interview to make sure nothing has drifted since this was written.*
