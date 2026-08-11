@@ -368,7 +368,7 @@ Roughly in priority order:
 3. **Optional zero-shot LLM baseline** — prompt a general-purpose LLM (no fine-tuning) on the same held-out test set as a fourth comparison row. Explicitly scoped as optional: the existing classical→RNN→transformer ladder already tells the full story; this would extend it, not complete it.
 4. **SHAP on the DistilBERT model** — attention-aware explainability for the best-performing model, complementing the LIME explanations that currently only cover the classical model.
 5. **Adversarial robustness check** — character-substitution/leetspeak perturbations, since real-world chat toxicity evasion looks exactly like that.
-6. **Multi-task extension** (ideology/stance detection, propaganda/fallacy detection on political speech) — scoped in the original planning notes as a *separate*, larger project, not a natural extension of this one; noted for completeness, not committed to.
+6. ~~**Multi-task extension** (fallacy/propaganda/stance detection)~~ — **done**, for the fallacy detection piece specifically: §20-29 below cover the full extension (structure-vs-content investigation, statistical rigor, explainability, API/UI/deployment integration). Ideology/stance detection was discussed and deliberately not pursued for this project, judged harder to defend under questioning than a well-scoped, benchmarked task with a published baseline to compare against — see `future_roadmap.md`'s header note.
 7. **Experiment tracking** (Weights & Biases/MLflow) in place of the current print-and-CSV logging, if this pipeline grows to support many more runs/ablations.
 
 ---

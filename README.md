@@ -1,6 +1,6 @@
 # Toxic Chat Detector
 
-Binary toxicity/moderation classification on **7.7M real livestream chat messages** — from a fixed classical TF-IDF baseline through a fine-tuned DistilBERT transformer, deployed as a live multi-model API + UI.
+Binary toxicity/moderation classification on **7.7M real livestream chat messages** — from a fixed classical TF-IDF baseline through a fine-tuned DistilBERT transformer, deployed as a live multi-model API + UI. Extended with a second module, **logical fallacy detection**, built around a specific, testable hypothesis (is fallacy classification a semantics problem or a structure problem?) rather than just adding another classifier — see [Logical Fallacy Detection](#logical-fallacy-detection-extension) below.
 
 This project started as a course sentiment-analysis assignment. It was rebuilt from the ground up: the original notebooks had a MultinomialNB smoothing parameter tuned to 1,500,000 (a value so large it made the model ignore the actual word counts), an RNN validation split that silently leaked class order, and a results plot with hand-typed accuracy numbers after the real training history was lost. Finding and fixing those, then extending the project into a proper classical → deep learning → transformer comparison with a deployed demo, is the actual story here — see [`DEVELOPER_GUIDE.md`](DEVELOPER_GUIDE.md) for the full account.
 
